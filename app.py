@@ -7727,49 +7727,50 @@ elif ss.screen == "select":
         st.rerun()
 
     # ---------- 簡易集計（初回のみ対象） ----------
-    with st.expander("集計を見る（先生用）"):
-        if not os.path.exists(LOG_FILE):
-            st.write("まだ記録がありません。")
-        else:
-            import pandas as pd
-
-            df = pd.read_csv(LOG_FILE, encoding="utf-8-sig", dtype=str).fillna("")
-            first = df[df["試行回数"].str.contains("初回")]
-            if first.empty:
-                st.write("まだ初回の記録がありません。")
+    if ss.user_id == "0601":  # 先生用集計は本人用ID（0601）のときだけ表示
+        with st.expander("集計を見る（先生用）"):
+            if not os.path.exists(LOG_FILE):
+                st.write("まだ記録がありません。")
             else:
-                st.subheader("シナリオごとの引っかかり率（初回のみ）")
-                rows = []
-                fin = first[first["場面/段階"] == "結末"]
-                for sid, sc in SCENARIOS.items():
-                    sub = fin[fin["シナリオID"] == sid]
-                    total = len(sub)
-                    trapped = int((sub["罠にかかったか"] == "はい").sum())
-                    rows.append({
-                        "シナリオ": sc["title"],
-                        "体験した人数": total,
-                        "罠にかかった人数": trapped,
-                        "引っかかり率": f"{trapped / total * 100:.0f}%" if total else "―",
-                    })
-                st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+                import pandas as pd
 
-                st.subheader("場面（罠）ごとの引っかかり率（初回のみ）")
-                rows = []
-                acts = first[first["場面/段階"] != "結末"]
-                for (sid, stage), sub in acts.groupby(["シナリオID", "場面/段階"], sort=False):
-                    total = len(sub)
-                    trapped = int((sub["罠にかかったか"] == "はい").sum())
-                    rows.append({
-                        "シナリオ": SCENARIOS[sid]["title"],
-                        "場面/段階": stage,
-                        "選んだ人数": total,
-                        "危険な選択をした人数": trapped,
-                        "割合": f"{trapped / total * 100:.0f}%" if total else "―",
-                    })
-                if rows:
-                    st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+                df = pd.read_csv(LOG_FILE, encoding="utf-8-sig", dtype=str).fillna("")
+                first = df[df["試行回数"].str.contains("初回")]
+                if first.empty:
+                    st.write("まだ初回の記録がありません。")
                 else:
-                    st.write("まだ場面ごとの記録がありません。")
+                    st.subheader("シナリオごとの引っかかり率（初回のみ）")
+                    rows = []
+                    fin = first[first["場面/段階"] == "結末"]
+                    for sid, sc in SCENARIOS.items():
+                        sub = fin[fin["シナリオID"] == sid]
+                        total = len(sub)
+                        trapped = int((sub["罠にかかったか"] == "はい").sum())
+                        rows.append({
+                            "シナリオ": sc["title"],
+                            "体験した人数": total,
+                            "罠にかかった人数": trapped,
+                            "引っかかり率": f"{trapped / total * 100:.0f}%" if total else "―",
+                        })
+                    st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+
+                    st.subheader("場面（罠）ごとの引っかかり率（初回のみ）")
+                    rows = []
+                    acts = first[first["場面/段階"] != "結末"]
+                    for (sid, stage), sub in acts.groupby(["シナリオID", "場面/段階"], sort=False):
+                        total = len(sub)
+                        trapped = int((sub["罠にかかったか"] == "はい").sum())
+                        rows.append({
+                            "シナリオ": SCENARIOS[sid]["title"],
+                            "場面/段階": stage,
+                            "選んだ人数": total,
+                            "危険な選択をした人数": trapped,
+                            "割合": f"{trapped / total * 100:.0f}%" if total else "―",
+                        })
+                    if rows:
+                        st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+                    else:
+                        st.write("まだ場面ごとの記録がありません。")
 
 # ============================================================
 # 画面3：物語を進める
