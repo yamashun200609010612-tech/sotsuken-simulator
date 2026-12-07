@@ -55,7 +55,9 @@ v6での変更点（失敗の「その後」の作り込み）:
 """
 
 import csv
+import json
 import os
+import urllib.request
 from datetime import datetime
 
 import streamlit as st
@@ -78,12 +80,16 @@ def ensure_log_file():
 
 
 def append_log(user_id, scenario_id, stage, choice_label, trapped, attempt):
-    """操作ログを1行追記する。attemptは試行回数（1なら初回）。"""
+    """操作ログを1行追記する。attemptは試行回数（1なら初回）。
+
+    ローカルCSVへの保存が正で、Sheets連携はベストエフォート（失敗しても無視）。
+    """
     ensure_log_file()
     attempt_str = f"{attempt}回目（初回）" if attempt == 1 else f"{attempt}回目"
+    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     with open(LOG_FILE, "a", newline="", encoding="utf-8-sig") as f:
         csv.writer(f).writerow([
-            datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            now,
             user_id,
             scenario_id,
             stage,
@@ -91,6 +97,32 @@ def append_log(user_id, scenario_id, stage, choice_label, trapped, attempt):
             trapped,
             attempt_str,
         ])
+    post_log_to_sheets({
+        "datetime": now,
+        "id": user_id,
+        "scenario": scenario_id,
+        "stage": stage,
+        "choice": choice_label,
+        "trapped": trapped,
+        "attempt": attempt_str,
+    })
+
+
+def post_log_to_sheets(row):
+    """操作ログ1行を Sheets（Apps Script）へ送る。失敗しても何もしない。"""
+    try:
+        url = st.secrets.get("LOG_SHEETS_URL", "")
+        key = st.secrets.get("LOG_SHEETS_KEY", "")
+        if not url or not key:
+            return
+        payload = json.dumps({"key": key, **row}).encode("utf-8")
+        req = urllib.request.Request(
+            url, data=payload, headers={"Content-Type": "application/json"}
+        )
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            resp.read()
+    except Exception:
+        pass
 
 
 def count_finished_attempts(user_id, scenario_id):
