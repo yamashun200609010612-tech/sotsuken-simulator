@@ -125,6 +125,33 @@ def post_log_to_sheets(row):
         pass
 
 
+def classify_id(user_id):
+    """IDの番号帯から「学校・区分」を返す。学校別ID対応（2026-12-08）。
+
+    戻り値: (学校名, 区分, 子ども向け確認メッセージ) のタプル。
+    未知の帯域・数字でないIDは None を返す（その場合も従来どおり入室できる。
+    当日の運用を止めないため、ここでは絶対に例外を投げない）。
+    """
+    try:
+        s = str(user_id).strip()
+        if s == "0601":
+            return ("", "本人用", "")
+        if not s.isdigit():
+            return None
+        n = int(s)
+        if 5000 <= n <= 5999:
+            return ("岩手大学附属小学校", "生徒", "附属小学校のIDカードですね")
+        if 7000 <= n <= 7499:
+            return ("赤荻小学校", "児童", "赤荻小学校のIDカードですね")
+        if 7500 <= n <= 7999:
+            return ("赤荻小学校", "保護者", "赤荻小学校の保護者用IDカードですね")
+        if 9001 <= n <= 9010:
+            return ("", "先生用", "先生用のIDカードですね")
+        return None
+    except Exception:
+        return None
+
+
 def count_finished_attempts(user_id, scenario_id):
     """そのID・シナリオで「結末」まで到達した回数を数える（=完了した試行回数）。"""
     if not os.path.exists(LOG_FILE):
@@ -7714,6 +7741,11 @@ if ss.screen == "id":
 elif ss.screen == "select":
     st.title("シナリオを選んでください")
     st.write(f"あなたのID： {ss.user_id}")
+    _id_class = classify_id(ss.user_id)
+    if _id_class and _id_class[2]:
+        st.info(_id_class[2])
+    elif _id_class is None:
+        st.caption("※番号がちがうかもしれません。IDカードの番号をもう一度見てください。")
     for sid, sc in SCENARIOS.items():
         done = count_finished_attempts(ss.user_id, sid)
         label = sc["title"] + (f"（挑戦ずみ：{done}回）" if done else "")
