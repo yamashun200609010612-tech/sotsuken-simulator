@@ -57,6 +57,9 @@ v6での変更点（失敗の「その後」の作り込み）:
 import csv
 import json
 import os
+import queue
+import threading
+import time
 import urllib.request
 from datetime import datetime
 
@@ -108,19 +111,77 @@ def append_log(user_id, scenario_id, stage, choice_label, trapped, attempt):
     })
 
 
+# ============================================================
+# Sheets送信（バックグラウンド）
+# ============================================================
+# クリックのたびにPOSTの完了を待つと画面遷移が遅くなるため、送信は
+# 専用ワーカースレッドに任せ、post_log_to_sheets はキューへ入れるだけ
+# ですぐに戻る。ワーカーは1本で直列に処理するので、ログ行の順序は
+# 入れ替わらない。送信に失敗した場合は、短い間隔で数回リトライする。
+
+_SHEETS_POST_ATTEMPTS = 3          # 送信の最大試行回数（初回＋リトライ2回）
+_SHEETS_POST_TIMEOUT = 5           # 1回のPOSTのタイムアウト（秒）※従来どおり
+_SHEETS_RETRY_INTERVALS = (1, 2)   # リトライ間隔（秒）
+
+
+@st.cache_resource(show_spinner=False)
+def _sheets_send_queue():
+    """Sheets送信用キューとワーカースレッドを用意する（プロセス内で1つだけ）。
+
+    st.cache_resource で保持するため、画面遷移（スクリプト再実行）のたびに
+    キューとスレッドが作り直されることはなく、投入済みのログも失われない。
+    """
+    q = queue.Queue()
+
+    def _worker():
+        while True:
+            url, payload = q.get()
+            try:
+                _post_sheets_payload(url, payload)
+            except Exception:
+                pass
+            finally:
+                q.task_done()
+
+    threading.Thread(
+        target=_worker, name="sheets-log-sender", daemon=True
+    ).start()
+    return q
+
+
+def _post_sheets_payload(url, payload):
+    """1行分のペイロードを実際にPOSTする（失敗時は短い間隔で数回リトライ）。"""
+    body = json.dumps(payload).encode("utf-8")
+    for attempt in range(_SHEETS_POST_ATTEMPTS):
+        try:
+            req = urllib.request.Request(
+                url, data=body, headers={"Content-Type": "application/json"}
+            )
+            with urllib.request.urlopen(
+                req, timeout=_SHEETS_POST_TIMEOUT
+            ) as resp:
+                resp.read()
+            return
+        except Exception:
+            if attempt < len(_SHEETS_RETRY_INTERVALS):
+                time.sleep(_SHEETS_RETRY_INTERVALS[attempt])
+
+
 def post_log_to_sheets(row):
-    """操作ログ1行を Sheets（Apps Script）へ送る。失敗しても何もしない。"""
+    """操作ログ1行を Sheets（Apps Script）へ送る（バックグラウンド送信）。
+
+    Secrets の読み方と送信ペイロード（key, datetime, id, scenario, stage,
+    choice, trapped, attempt）は従来と完全に同一。ここではキューへ入れる
+    だけですぐに戻り、実際のPOSTはワーカースレッドが行う。
+    失敗しても何もしない。
+    """
     try:
         url = st.secrets.get("LOG_SHEETS_URL", "")
         key = st.secrets.get("LOG_SHEETS_KEY", "")
         if not url or not key:
             return
-        payload = json.dumps({"key": key, **row}).encode("utf-8")
-        req = urllib.request.Request(
-            url, data=payload, headers={"Content-Type": "application/json"}
-        )
-        with urllib.request.urlopen(req, timeout=5) as resp:
-            resp.read()
+        payload = {"key": key, **row}
+        _sheets_send_queue().put((url, payload))
     except Exception:
         pass
 
@@ -930,6 +991,93 @@ st.markdown(
     .gl-typing { color: #8fa5cc; font-style: italic; }
     .gl-stamp { font-size: 2.3rem; line-height: 1.25; margin: 0.1rem 0 0.3rem 0.4rem; }
     .gl-new { background-color: rgba(255, 209, 102, 0.10); border-radius: 8px; padding: 0.15rem 0.4rem; }
+    /* ---- v10: シナリオ3（ゲーム）フォートナイト風ゲーム画面 ---- */
+    /* 商標ロゴ等は使わず、濃紺〜紫グラデーション＋水色/黄色アクセント＋
+       角ばったパネルと太字斜め見出しで「雰囲気」だけを再現するオリジナルデザイン */
+    .fn-frame {
+        background: linear-gradient(155deg, #2b2f7a 0%, #4a1e7d 52%, #191233 100%);
+        border: 3px solid #0d0921; border-radius: 10px; overflow: hidden;
+        margin: 0.5rem 0; box-shadow: 0 10px 26px rgba(13, 9, 33, 0.35);
+        color: #ffffff;
+        font-family: "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+    }
+    .fn-topbar {
+        display: flex; justify-content: space-between; align-items: center; gap: 0.6rem;
+        background-color: rgba(8, 6, 24, 0.72); padding: 0.55rem 0.9rem;
+        border-bottom: 3px solid #0d0921; flex-wrap: wrap;
+    }
+    .fn-player { display: flex; align-items: center; gap: 0.55rem; font-weight: 900;
+        font-size: 1.12rem; font-style: italic; letter-spacing: 0.02em;
+        white-space: nowrap; flex-shrink: 0; }
+    .fn-ava { display: inline-flex; align-items: center; justify-content: center;
+        width: 2.3rem; height: 2.3rem; font-size: 1.25rem; font-style: normal;
+        background: linear-gradient(160deg, #57d7ff, #2f7fe0);
+        clip-path: polygon(0 0, 100% 0, 100% 72%, 72% 100%, 0 100%); }
+    .fn-lv { background-color: #ffe93c; color: #23233a; font-size: 0.82rem; font-weight: 900;
+        padding: 0.08rem 0.45rem; font-style: normal; white-space: nowrap;
+        clip-path: polygon(8% 0, 100% 0, 92% 100%, 0 100%); }
+    .fn-chips { display: flex; gap: 0.45rem; align-items: center; flex-wrap: wrap; }
+    .fn-chip { background-color: rgba(255, 255, 255, 0.13);
+        border: 1.5px solid rgba(255, 255, 255, 0.35); white-space: nowrap;
+        padding: 0.14rem 0.6rem; font-size: 0.98rem; font-weight: 700;
+        clip-path: polygon(8% 0, 100% 0, 92% 100%, 0 100%); }
+    .fn-party { display: flex; gap: 0.55rem; padding: 0.65rem 0.9rem 0.1rem; flex-wrap: wrap; }
+    .fn-member { flex: 1 1 9.5rem; background-color: rgba(10, 8, 30, 0.55);
+        border: 2px solid rgba(87, 215, 255, 0.35); padding: 0.45rem 0.6rem;
+        clip-path: polygon(0 0, 100% 0, 100% 76%, 88% 100%, 0 100%); }
+    .fn-member.me { border-color: #ffe93c; }
+    .fn-member .fn-mname { font-weight: 900; font-style: italic; font-size: 1.02rem;
+        white-space: nowrap; }
+    .fn-member .fn-mstat { font-size: 0.82rem; color: #9be7ff; font-weight: 700; }
+    .fn-playrow { padding: 0.55rem 0.9rem 0.2rem; }
+    .fn-playbtn { display: block; text-align: center;
+        background: linear-gradient(180deg, #ffe93c, #ffc61a);
+        color: #23233a; font-weight: 900; font-style: italic; font-size: 1.35rem;
+        letter-spacing: 0.14em; padding: 0.5rem 0;
+        clip-path: polygon(2.5% 0, 100% 0, 97.5% 100%, 0 100%); }
+    .fn-modebar { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;
+        padding: 0.6rem 0.9rem 0; }
+    .fn-mode { background-color: #19b5e6; color: #0b1030; font-weight: 900; font-style: italic;
+        font-size: 1.0rem; padding: 0.16rem 0.7rem;
+        clip-path: polygon(6% 0, 100% 0, 94% 100%, 0 100%); }
+    .fn-mode.lobby { background-color: #7bf0a2; }
+    .fn-chat { margin: 0.65rem 0.9rem 0.9rem; background-color: rgba(8, 6, 24, 0.58);
+        border: 2px solid rgba(87, 215, 255, 0.30); padding: 0.7rem 0.8rem 0.8rem; }
+    .fn-chat-title { font-weight: 900; font-style: italic; letter-spacing: 0.06em;
+        color: #9be7ff; font-size: 0.98rem; margin-bottom: 0.45rem; }
+    .fn-msg { display: flex; margin: 0.34rem 0; }
+    .fn-msg .fn-bub { max-width: 82%; padding: 0.42rem 0.7rem; font-size: 1.08rem;
+        line-height: 1.55; overflow-wrap: break-word; }
+    .fn-msg.other .fn-bub { background-color: rgba(255, 255, 255, 0.12);
+        border-left: 4px solid #ffd166; color: #f4f7ff; border-radius: 2px 10px 10px 10px; }
+    .fn-msg.me { justify-content: flex-end; }
+    .fn-msg.me .fn-bub { background: linear-gradient(135deg, #19b5e6, #2f7fe0);
+        color: #ffffff; border-radius: 10px 2px 10px 10px; }
+    .fn-mhead { font-size: 0.8rem; font-weight: 800; margin-bottom: 0.12rem; }
+    .fn-mhead .fn-mtime { color: rgba(255, 255, 255, 0.55); font-weight: 600; margin-left: 0.4rem; }
+    .fn-name-taro { color: #ffd166; }
+    .fn-name-yuki { color: #7bf0a2; }
+    .fn-name-me { color: #bfefff; }
+    .fn-msg.new .fn-bub { box-shadow: 0 0 0 2.5px #ffe93c; }
+    .fn-sys { text-align: center; color: #ffe93c; font-size: 0.95rem; font-weight: 800;
+        margin: 0.5rem 0; letter-spacing: 0.03em; }
+    .fn-typing { color: rgba(255, 255, 255, 0.55); font-style: italic;
+        font-size: 0.98rem; margin: 0.3rem 0; }
+    .fn-stamp { font-size: 2.2rem; line-height: 1.25; margin: 0.1rem 0 0.3rem 0.4rem; }
+    .fn-input { display: flex; justify-content: space-between; align-items: center;
+        margin: 0 0.9rem 0.9rem; background-color: rgba(8, 6, 24, 0.75);
+        border: 2px solid rgba(255, 255, 255, 0.28); padding: 0.5rem 0.8rem;
+        color: rgba(255, 255, 255, 0.55); font-size: 1.0rem; }
+    .fn-send { color: #23233a; background-color: #ffe93c; font-weight: 900; font-style: italic;
+        padding: 0.1rem 0.7rem; clip-path: polygon(10% 0, 100% 0, 90% 100%, 0 100%); }
+    .fn-choicebar { display: flex; justify-content: space-between; align-items: center;
+        background-color: rgba(13, 10, 34, 0.94); border: 2px solid rgba(87, 215, 255, 0.4);
+        border-radius: 8px; padding: 0.55rem 0.9rem; margin: 0.4rem 0 0.2rem;
+        color: rgba(255, 255, 255, 0.55); font-size: 1.02rem; }
+    .fn-transition { margin: 0.7rem 0; padding: 0.9rem 1.1rem; text-align: center;
+        background-color: rgba(30, 30, 36, 0.92); color: #f5f5f5; border-radius: 10px;
+        font-size: 1.18rem; font-weight: 800; line-height: 1.7; }
+    .fn-transition .fn-tr-sub { display: block; font-size: 1.02rem; font-weight: 600; color: #cfcfcf; }
     /* ---- v7: シナリオ1（写真）Instagram風スマホ画面 ---- */
     .ig-phone {
         max-width: 400px; margin: 0.6rem auto; background-color: #ffffff; color: #111111;
@@ -1021,6 +1169,186 @@ st.markdown(
     .ig-dm-row .prev { font-size: 0.88rem; color: #8a8a8a; line-height: 1.35; }
     .ig-dm-row.unread .prev { color: #111111; font-weight: 700; }
     .ig-unread-dot { margin-left: auto; flex: 0 0 auto; width: 10px; height: 10px; border-radius: 50%; background-color: #0095f6; }
+    /* ---- v8: Instagram風の追加部品（下部ナビ・時刻区切り・既読・「その後」用） ---- */
+    .ig-bottomnav {
+        display: flex; justify-content: space-around; align-items: center;
+        padding: 0.5rem 0.6rem 0.65rem; border-top: 1px solid #e6e6e6;
+    }
+    .ig-bottomnav .ig-icon { width: 26px; height: 26px; }
+    .ig-nav-ava {
+        width: 27px; height: 27px; border-radius: 50%; background-color: #e8e8e8;
+        display: inline-flex; align-items: center; justify-content: center; font-size: 1.0rem;
+        border: 1.5px solid #111111;
+    }
+    .ig-time-divider { text-align: center; color: #8a8a8a; font-size: 0.8rem; margin: 0.15rem 0 0.6rem; }
+    .ig-msg-time { color: #8a8a8a; font-size: 0.72rem; align-self: center; flex: 0 0 auto; }
+    .ig-read { color: #8a8a8a; font-size: 0.72rem; text-align: right; margin: 0.15rem 0.2rem 0 0; }
+    .ig-dm-sender { font-size: 0.78rem; color: #8a8a8a; margin: 0.35rem 0 0.15rem 2.4rem; }
+    .ig-back-head {
+        display: flex; align-items: center; gap: 0.8rem; padding: 0.55rem 0.9rem;
+        border-bottom: 1px solid #e6e6e6; font-weight: 700; font-size: 1.02rem;
+    }
+    .ig-follow-row { display: flex; gap: 0.7rem; align-items: center; padding: 0.85rem 0.9rem 0.95rem; }
+    .ig-follow-btns { margin-left: auto; display: inline-flex; gap: 0.5rem; flex: 0 0 auto; }
+    .ig-btn-approve {
+        background-color: #0095f6; color: #ffffff; font-weight: 700; border-radius: 9px;
+        padding: 0.42rem 0.95rem; font-size: 0.92rem; white-space: nowrap; flex: 0 0 auto;
+    }
+    .ig-btn-delete {
+        background-color: #efefef; color: #111111; font-weight: 700; border-radius: 9px;
+        padding: 0.42rem 0.95rem; font-size: 0.92rem; white-space: nowrap; flex: 0 0 auto;
+    }
+    /* ---- v8: 写真シナリオの選択肢まわり（文脈に合わせた入力欄風バー） ---- */
+    .ig-choicebar {
+        max-width: 400px; margin: 0.25rem auto 0.15rem; background-color: #ffffff; color: #111111;
+        border: 1.5px solid #d9d9d9; border-radius: 999px; padding: 0.5rem 1.0rem;
+        font-size: 0.95rem; display: flex; justify-content: space-between; align-items: center;
+        font-family: -apple-system, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+    }
+    .ig-choicebar .ph { color: #8a8a8a; display: inline-flex; align-items: center; gap: 0.55rem; }
+    .ig-sharebar {
+        max-width: 400px; margin: 0.25rem auto 0.15rem; background-color: #ffffff; color: #111111;
+        border: 1.5px solid #e0e0e0; border-radius: 14px; padding: 0.55rem 1.0rem;
+        font-size: 0.98rem; display: flex; justify-content: space-between; align-items: center;
+        font-family: -apple-system, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+    }
+    .ig-sharebar .share { color: #0095f6; font-weight: 700; }
+    /* ---- v9: シナリオ2（鍵垢）X風スマホ画面 ---- */
+    .x-phone {
+        position: relative; max-width: 400px; margin: 0.6rem auto; background-color: #ffffff; color: #0f1419;
+        border: 3px solid #0f1419; border-radius: 30px; overflow: hidden;
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+        font-family: -apple-system, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+    }
+    .x-status {
+        display: flex; justify-content: space-between; align-items: center;
+        padding: 0.5rem 1.15rem 0.15rem; font-size: 0.92rem; font-weight: 700;
+    }
+    .x-status-icons { display: inline-flex; gap: 0.45rem; align-items: center; font-size: 0.85rem; }
+    .x-topbar { display: flex; align-items: center; padding: 0.35rem 0.95rem 0.4rem; }
+    .x-logo { flex: 1; text-align: center; font-size: 1.55rem; font-weight: 900; line-height: 1; }
+    .x-top-ava {
+        width: 32px; height: 32px; border-radius: 50%; background-color: #e8e8e8;
+        display: inline-flex; align-items: center; justify-content: center; font-size: 1.05rem; flex: 0 0 auto;
+    }
+    .x-top-side { width: 32px; display: inline-flex; justify-content: flex-end; align-items: center; flex: 0 0 auto; }
+    .x-icon { width: 21px; height: 21px; display: inline-block; vertical-align: middle; }
+    .x-tabs { display: flex; border-bottom: 1px solid #eff3f4; }
+    .x-tab {
+        flex: 1; text-align: center; padding: 0.65rem 0 0.55rem; color: #536471;
+        font-size: 0.95rem; font-weight: 500; border-bottom: 4px solid transparent;
+    }
+    .x-tab.active { color: #0f1419; font-weight: 800; border-bottom-color: #1d9bf0; }
+    .x-detail-head { display: flex; align-items: center; gap: 0.9rem; padding: 0.5rem 0.95rem 0.55rem; }
+    .x-detail-head > div { flex: 1; min-width: 0; }
+    .x-detail-title { font-weight: 800; font-size: 1.08rem; line-height: 1.3; }
+    .x-detail-title .x-lock { vertical-align: -2px; margin-left: 0.15rem; }
+    .x-detail-sub { color: #536471; font-size: 0.82rem; line-height: 1.3; }
+    .x-back { font-size: 1.35rem; line-height: 1; color: #0f1419; }
+    .x-post { display: flex; gap: 0.6rem; padding: 0.7rem 0.9rem 0.55rem; border-bottom: 1px solid #eff3f4; }
+    .x-post.alert { background-color: rgba(244, 33, 46, 0.05); }
+    .x-ava {
+        flex: 0 0 auto; width: 42px; height: 42px; border-radius: 50%; background-color: #e8e8e8;
+        display: inline-flex; align-items: center; justify-content: center; font-size: 1.3rem;
+    }
+    .x-ava.sm { width: 34px; height: 34px; font-size: 1.05rem; }
+    .x-ava.big { width: 62px; height: 62px; font-size: 1.9rem; border: 3.5px solid #ffffff; }
+    .x-post-main { flex: 1; min-width: 0; }
+    .x-name-row { display: flex; align-items: center; gap: 0.3rem; font-size: 0.95rem; flex-wrap: wrap; }
+    .x-name { font-weight: 800; color: #0f1419; }
+    .x-lock { width: 15px; height: 15px; flex: 0 0 auto; }
+    .x-handle { color: #536471; font-size: 0.9rem; }
+    .x-dots { margin-left: auto; color: #536471; font-weight: 700; letter-spacing: 0.05rem; }
+    .x-body { font-size: 0.99rem; line-height: 1.55; white-space: pre-wrap; overflow-wrap: break-word; margin-top: 0.1rem; }
+    .x-body.big { font-size: 1.12rem; line-height: 1.65; }
+    .x-post-time { color: #536471; font-size: 0.85rem; margin-top: 0.45rem; padding-bottom: 0.45rem; border-bottom: 1px solid #eff3f4; }
+    .x-actions { display: flex; justify-content: space-between; max-width: 350px; margin-top: 0.4rem; padding-bottom: 0.15rem; }
+    .x-act { display: inline-flex; align-items: center; gap: 0.28rem; color: #536471; font-size: 0.84rem; white-space: nowrap; }
+    .x-act .x-icon { width: 19px; height: 19px; }
+    .x-act.on-rt { color: #00ba7c; font-weight: 700; }
+    .x-act.on-like { color: #f91880; font-weight: 700; }
+    .x-act-set { display: inline-flex; gap: 0.8rem; color: #536471; }
+    .x-quote { border: 1.5px solid #cfd9de; border-radius: 14px; padding: 0.55rem 0.7rem 0.6rem; margin-top: 0.5rem; }
+    .x-shot {
+        border: 1.5px solid #cfd9de; border-radius: 14px; background-color: #f7f9f9;
+        padding: 0.55rem 0.7rem 0.65rem; margin-top: 0.5rem;
+    }
+    .x-shot-label { font-size: 0.8rem; font-weight: 700; color: #536471; margin-bottom: 0.35rem; }
+    .x-shot-cap { font-size: 0.85rem; color: #536471; line-height: 1.5; margin-top: 0.4rem; }
+    .x-fab {
+        position: absolute; right: 14px; bottom: 66px; width: 54px; height: 54px; border-radius: 50%;
+        background-color: #1d9bf0; display: flex; align-items: center; justify-content: center;
+        box-shadow: 0 4px 14px rgba(29, 155, 240, 0.5);
+    }
+    .x-fab .x-icon { width: 26px; height: 26px; }
+    .x-bottomnav {
+        display: flex; justify-content: space-around; align-items: center;
+        padding: 0.55rem 0.6rem 0.65rem; border-top: 1px solid #eff3f4; background-color: #ffffff;
+    }
+    .x-bottomnav .x-icon { width: 25px; height: 25px; }
+    .x-nav-item { position: relative; display: inline-flex; }
+    .x-nav-badge {
+        position: absolute; top: -5px; right: -8px; background-color: #1d9bf0; color: #ffffff;
+        font-size: 0.62rem; font-weight: 800; border-radius: 999px; padding: 0.05rem 0.32rem; line-height: 1.3;
+    }
+    /* ---- v9: X風プロフィール（鍵付きアカウント） ---- */
+    .x-cover { height: 72px; background: linear-gradient(120deg, #4c1d95, #7c3aed 55%, #1d9bf0); }
+    .x-profile-body { padding: 0 0.95rem 0.6rem; }
+    .x-profile-top { display: flex; justify-content: space-between; align-items: flex-end; margin-top: -24px; }
+    .x-followbtn {
+        background-color: #0f1419; color: #ffffff; font-weight: 800; font-size: 0.85rem;
+        border-radius: 999px; padding: 0.38rem 0.95rem;
+    }
+    .x-profile-name { font-weight: 800; font-size: 1.18rem; margin-top: 0.35rem; display: flex; align-items: center; gap: 0.3rem; }
+    .x-profile-handle { color: #536471; font-size: 0.92rem; }
+    .x-locknote {
+        display: flex; gap: 0.6rem; background-color: #f7f9f9; border-radius: 12px;
+        padding: 0.6rem 0.75rem; margin-top: 0.6rem; font-size: 0.9rem; line-height: 1.5;
+    }
+    .x-locknote .ttl { font-weight: 800; }
+    .x-counts { display: flex; gap: 1.1rem; margin-top: 0.6rem; font-size: 0.92rem; color: #536471; }
+    .x-counts b { color: #0f1419; }
+    .x-follower-list { padding: 0.55rem 0.95rem 0.75rem; font-size: 0.9rem; color: #536471; line-height: 1.6; border-top: 1px solid #eff3f4; }
+    .x-follower-list .ttl { color: #0f1419; font-weight: 800; font-size: 0.92rem; }
+    /* ---- v9: X風DM画面・メッセージ一覧 ---- */
+    .x-dm-body { padding: 0.85rem 0.9rem 0.95rem; min-height: 110px; }
+    .x-dm-body .x-shot { margin-top: 0.6rem; }
+    .x-msg-row { display: flex; gap: 0.5rem; align-items: flex-end; margin: 0.45rem 0; }
+    .x-msg {
+        background-color: #eff3f4; color: #0f1419; border-radius: 20px 20px 20px 6px;
+        padding: 0.55rem 0.85rem; font-size: 0.99rem; line-height: 1.55; max-width: 78%;
+    }
+    .x-msg.me { background-color: #1d9bf0; color: #ffffff; border-radius: 20px 20px 6px 20px; margin-left: auto; }
+    .x-msg-time { color: #536471; font-size: 0.72rem; text-align: center; margin: 0.4rem 0 0.2rem; }
+    .x-dm-input {
+        margin: 0 0.7rem 0.8rem; background-color: #eff3f4; border-radius: 999px;
+        padding: 0.52rem 1.0rem; color: #536471; font-size: 0.95rem;
+        display: flex; justify-content: space-between; align-items: center;
+    }
+    .x-dm-list-row { display: flex; gap: 0.65rem; align-items: flex-start; padding: 0.65rem 0.9rem; border-bottom: 1px solid #eff3f4; }
+    .x-dm-list-row > div { flex: 1; min-width: 0; }
+    .x-dm-list-row .prev { font-size: 0.88rem; color: #536471; line-height: 1.45; }
+    .x-dm-list-row.unread .prev { color: #0f1419; font-weight: 700; }
+    .x-dm-list-row .tm { margin-left: auto; color: #536471; font-size: 0.8rem; flex: 0 0 auto; }
+    .x-unread-dot { flex: 0 0 auto; width: 9px; height: 9px; border-radius: 50%; background-color: #1d9bf0; margin-top: 0.4rem; }
+    /* ---- v9: 鍵垢シナリオの選択肢まわり（入力欄風バー） ---- */
+    .x-composebar {
+        max-width: 400px; margin: 0.25rem auto 0.15rem; background-color: #ffffff; color: #0f1419;
+        border: 1.5px solid #e3e8ea; border-radius: 16px; padding: 0.6rem 0.95rem;
+        display: flex; align-items: center; gap: 0.6rem;
+        font-family: -apple-system, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+    }
+    .x-composebar .ph { color: #536471; font-size: 1.0rem; flex: 1; }
+    .x-postbtn {
+        background-color: #1d9bf0; color: #ffffff; font-weight: 800; font-size: 0.9rem;
+        border-radius: 999px; padding: 0.4rem 1.0rem; opacity: 0.55; white-space: nowrap;
+    }
+    .x-choicebar {
+        max-width: 400px; margin: 0.25rem auto 0.15rem; background-color: #eff3f4; color: #536471;
+        border-radius: 999px; padding: 0.52rem 1.0rem; font-size: 0.95rem;
+        display: flex; justify-content: space-between; align-items: center;
+        font-family: -apple-system, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+    }
     </style>
     """,
     unsafe_allow_html=True,
@@ -7328,6 +7656,35 @@ _IG_SVG_SEARCH = (
     '<circle cx="11" cy="11" r="7"/>'
     '<line x1="21" y1="21" x2="16.5" y2="16.5"/></svg>'
 )
+_IG_SVG_HOME = (
+    '<svg class="ig-icon" viewBox="0 0 24 24" fill="none" stroke="#111" '
+    'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+    '<path d="M3 10.8 12 3l9 7.8"/>'
+    '<path d="M5.5 9.3V21h13V9.3"/>'
+    '<path d="M9.5 21v-6h5v6"/></svg>'
+)
+_IG_SVG_SEARCH_DARK = (
+    '<svg class="ig-icon" viewBox="0 0 24 24" fill="none" stroke="#111" '
+    'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+    '<circle cx="11" cy="11" r="7"/>'
+    '<line x1="21" y1="21" x2="16.5" y2="16.5"/></svg>'
+)
+_IG_SVG_REELS = (
+    '<svg class="ig-icon" viewBox="0 0 24 24" fill="none" stroke="#111" '
+    'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+    '<rect x="2.5" y="3" width="19" height="18" rx="4"/>'
+    '<path d="M2.5 8.5h19"/><path d="M8.2 3l3.4 5.5M15.2 3l3.4 5.5"/>'
+    '<path d="M10.2 12.1v4.8l4.4-2.4z" fill="#111" stroke="none"/></svg>'
+)
+
+
+def _ig_bottom_nav():
+    """スマホ枠下部のナビゲーションバー（ホーム／検索／リール／ハート／プロフィール、装飾）。"""
+    return (
+        '<div class="ig-bottomnav">'
+        + _IG_SVG_HOME + _IG_SVG_SEARCH_DARK + _IG_SVG_REELS + _IG_SVG_HEART
+        + '<span class="ig-nav-ava">🙂</span></div>'
+    )
 
 
 def _ig_status_bar(clock):
@@ -7457,6 +7814,7 @@ def ig_post_screen(clock, caption, likes=None, comments=(), draft=False, post_ti
         + f'<div class="ig-caption"><b>sora_photo</b> {_html.escape(caption)}</div>'
         + comments_html
         + f'<div class="ig-posttime">{post_time}</div>'
+        + _ig_bottom_nav()
         + "</div>"
     )
     st.markdown(html, unsafe_allow_html=True)
@@ -7470,12 +7828,13 @@ def ig_comments_screen(clock, comments):
         + '<div class="ig-comment-head">コメント</div>'
         + '<div class="ig-comments">' + _ig_comment_rows(comments) + "</div>"
         + '<div class="ig-addcomment"><span class="ig-ava">🙂</span><span>コメントを追加…</span></div>'
+        + _ig_bottom_nav()
         + "</div>"
     )
     st.markdown(html, unsafe_allow_html=True)
 
 
-def ig_dm_screen(clock, name, sub, avatar, messages):
+def ig_dm_screen(clock, name, sub, avatar, messages, time_divider=None):
     """InstagramのDM画面風に、吹き出しでメッセージを表示する。messages は (\"other\"/\"me\", 本文)。"""
     rows = []
     for who, text in messages:
@@ -7496,7 +7855,9 @@ def ig_dm_screen(clock, name, sub, avatar, messages):
         + f'<div><div class="ig-username">{_html.escape(name)}</div>'
         + f'<div class="ig-sub">{_html.escape(sub)}</div></div>'
         + '<span class="ig-dm-head-icons">' + _IG_SVG_PHONE + _IG_SVG_VIDEO + '</span></div>'
-        + '<div class="ig-dm-body">' + "".join(rows) + "</div>"
+        + '<div class="ig-dm-body">'
+        + (f'<div class="ig-time-divider">{_html.escape(time_divider)}</div>' if time_divider else "")
+        + "".join(rows) + "</div>"
         + '<div class="ig-dm-input"><span>メッセージ…</span>'
         + '<span class="ig-input-icons">' + _IG_SVG_MIC + _IG_SVG_IMAGE + _IG_SVG_SMILE + '</span></div>'
         + "</div>"
@@ -7516,9 +7877,100 @@ def ig_dm_list_screen(clock):
         + '<div><div class="ig-username">知らないアカウント</div>'
         + '<div class="prev">新しいメッセージが届いています ・ 16:40</div></div>'
         + '<span class="ig-unread-dot"></span></div>'
+        + _ig_bottom_nav()
         + "</div>"
     )
     st.markdown(html, unsafe_allow_html=True)
+
+
+# ---------- v8: 写真シナリオの選択肢をInstagram風にする（表示のみ） ----------
+# 選択肢ボタン自体は従来のStreamlitボタンのまま（ラベル＝ログ記録に使うため不変）。
+# ここでは「ページ背景＋ボタン見た目」のCSSと、場面の文脈に合わせた
+# 入力欄風バーの装飾だけを差し込む。
+_IG_CHOICE_CONTEXTS = {
+    "start": "post",        # 場面1：投稿前の操作
+    "posted": "comment",    # 場面2：コメントへの返信
+    "friends": "comment",   # 場面3：コメントへの返信
+    "stranger": "comment",  # 場面4：知らない人のコメントへの返信
+    "after_vague": "dm",    # 場面5：DMが届いた場面
+}
+
+_IG_CHOICE_CSS_COMMON = (
+    '[data-testid="stAppViewContainer"] { background-color: rgba(127, 127, 127, 0.05); }'
+    '[data-testid="stAppViewContainer"] .stButton { max-width: 400px; margin: 0.4rem auto; }'
+    '[data-testid="stAppViewContainer"] .stButton > button {'
+    ' font-size: 1.08rem; font-weight: 600; padding: 0.62rem 1.1rem;'
+    ' white-space: normal; height: auto; text-align: left; line-height: 1.5; }'
+)
+_IG_CHOICE_CSS_BY_CONTEXT = {
+    # 投稿画面の操作：白地＋細枠のリスト風ボタン
+    "post": (
+        '[data-testid="stAppViewContainer"] .stButton > button {'
+        ' background-color: #ffffff; color: #111111;'
+        ' border: 1.5px solid #dbdbdb; border-radius: 12px; }'
+        '[data-testid="stAppViewContainer"] .stButton > button:hover {'
+        ' border-color: #0095f6; color: #0095f6; background-color: #ffffff; }'
+    ),
+    "plain": (
+        '[data-testid="stAppViewContainer"] .stButton > button {'
+        ' background-color: #ffffff; color: #111111;'
+        ' border: 1.5px solid #dbdbdb; border-radius: 12px; }'
+        '[data-testid="stAppViewContainer"] .stButton > button:hover {'
+        ' border-color: #0095f6; color: #0095f6; background-color: #ffffff; }'
+    ),
+    # コメント返信：入力欄の下に並ぶ返信候補チップ風ボタン
+    "comment": (
+        '[data-testid="stAppViewContainer"] .stButton > button {'
+        ' background-color: #efefef; color: #111111;'
+        ' border: 1.5px solid #efefef; border-radius: 999px; padding-left: 1.3rem; }'
+        '[data-testid="stAppViewContainer"] .stButton > button:hover {'
+        ' background-color: #e2f0fd; border-color: #0095f6; color: #111111; }'
+    ),
+    # DM：メッセージ入力欄まわりの候補風ボタン
+    "dm": (
+        '[data-testid="stAppViewContainer"] .stButton > button {'
+        ' background-color: #ffffff; color: #111111;'
+        ' border: 1.5px solid #dbdbdb; border-radius: 999px; padding-left: 1.3rem; }'
+        '[data-testid="stAppViewContainer"] .stButton > button:hover {'
+        ' border-color: #962fbf; color: #962fbf; background-color: #ffffff; }'
+    ),
+}
+
+
+def _ig_choice_style(context):
+    """写真シナリオ画面用に、背景と選択肢ボタンの見た目をInstagram風にするCSSを差し込む。"""
+    css = _IG_CHOICE_CSS_COMMON + _IG_CHOICE_CSS_BY_CONTEXT.get(
+        context, _IG_CHOICE_CSS_BY_CONTEXT["plain"])
+    st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
+
+
+def _ig_simple_button_style():
+    """結末・「その後」画面の次へ進むボタンを、スマホ枠と同じ幅のInstagram風ボタンにする。"""
+    _ig_choice_style("post")
+
+
+def _ig_choice_bar(context):
+    """選択肢ボタンの上に、場面の文脈に合わせた入力欄風バーを表示する（装飾）。"""
+    if context == "post":
+        st.markdown(
+            '<div class="ig-sharebar"><span>‹　新規投稿</span>'
+            '<span class="share">シェア</span></div>',
+            unsafe_allow_html=True,
+        )
+    elif context == "comment":
+        st.markdown(
+            '<div class="ig-choicebar"><span class="ph">'
+            '<span class="ig-ava">🙂</span>コメントを追加…</span>'
+            '<span class="ig-input-icons">' + _IG_SVG_SMILE + "</span></div>",
+            unsafe_allow_html=True,
+        )
+    elif context == "dm":
+        st.markdown(
+            '<div class="ig-choicebar"><span class="ph">メッセージ…</span>'
+            '<span class="ig-input-icons">'
+            + _IG_SVG_MIC + _IG_SVG_IMAGE + _IG_SVG_SMILE + "</span></div>",
+            unsafe_allow_html=True,
+        )
 
 
 # ---------- シナリオ1（写真）：SNS投稿モック ----------
@@ -7568,9 +8020,15 @@ def render_photo_play(node_id, node):
     elif node_id == "after_vague":
         # 場面5（ぼかし返信ルート）：知らないアカウントからDMが届いた場面
         ig_dm_list_screen(clock)
+    # 選択肢ボタン（この後にメイン側で描画される）を、場面の文脈に合わせた
+    # Instagram風の見た目にする（ボタン自体とラベルは従来のまま）
+    _context = _IG_CHOICE_CONTEXTS.get(node_id, "plain")
+    _ig_choice_style(_context)
+    _ig_choice_bar(_context)
 
 
 def render_photo_ending():
+    _ig_simple_button_style()
     if ss.ending_node == "end_trap":
         notify_bar("コメントがさらに増えています…")
         ig_comments_screen(
@@ -7586,6 +8044,408 @@ def render_photo_ending():
         ig_dm_screen(
             "07:58", "知らないアカウント", "フォローしていないアカウント", "👤",
             [("other", "大原駅の近くの子だよね？駅前の写真、見たよ")],
+            time_divider="今日 07:58",
+        )
+
+
+# ---------- シナリオ2（鍵垢）：X風スマホ画面（v9・表示レイヤー） ----------
+# 物語の本文・選択肢・記録まわりには触れず、場面の「見た目」だけを
+# X（旧Twitter）風のスマホ画面として描くための部品。
+# 選択肢ボタン自体は従来のStreamlitボタンのまま（ラベル＝ログ記録に使うため不変）。
+
+_X_SVG_REPLY = (
+    '<svg class="x-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+    'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+    '<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>'
+)
+_X_SVG_REPOST = (
+    '<svg class="x-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+    'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+    '<polyline points="17 1 21 5 17 9"/>'
+    '<path d="M3 11V9a4 4 0 0 1 4-4h14"/>'
+    '<polyline points="7 23 3 19 7 15"/>'
+    '<path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>'
+)
+_X_SVG_HEART = (
+    '<svg class="x-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+    'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+    '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21.2l7.8-7.8 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>'
+)
+_X_SVG_VIEWS = (
+    '<svg class="x-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+    'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+    '<path d="M3 3v18h18"/>'
+    '<line x1="8" y1="17" x2="8" y2="11"/><line x1="13" y1="17" x2="13" y2="7"/>'
+    '<line x1="18" y1="17" x2="18" y2="13"/></svg>'
+)
+_X_SVG_BOOKMARK = (
+    '<svg class="x-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+    'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+    '<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>'
+)
+_X_SVG_SHARE = (
+    '<svg class="x-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+    'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+    '<path d="M12 15V3"/><polyline points="7 8 12 3 17 8"/>'
+    '<path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>'
+)
+_X_SVG_HOME = (
+    '<svg class="x-icon" viewBox="0 0 24 24" fill="none" stroke="#0f1419" '
+    'stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'
+    '<path d="M3 10.8 12 3l9 7.8"/>'
+    '<path d="M5.5 9.3V21h13V9.3"/>'
+    '<path d="M9.5 21v-6h5v6"/></svg>'
+)
+_X_SVG_SEARCH = (
+    '<svg class="x-icon" viewBox="0 0 24 24" fill="none" stroke="#0f1419" '
+    'stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'
+    '<circle cx="11" cy="11" r="7"/>'
+    '<line x1="21" y1="21" x2="16.5" y2="16.5"/></svg>'
+)
+_X_SVG_BELL = (
+    '<svg class="x-icon" viewBox="0 0 24 24" fill="none" stroke="#0f1419" '
+    'stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'
+    '<path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/>'
+    '<path d="M13.7 20a2 2 0 0 1-3.4 0"/></svg>'
+)
+_X_SVG_MAIL = (
+    '<svg class="x-icon" viewBox="0 0 24 24" fill="none" stroke="#0f1419" '
+    'stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'
+    '<rect x="2" y="4" width="20" height="16" rx="2"/>'
+    '<path d="m22 7-10 6L2 7"/></svg>'
+)
+_X_SVG_SPARKLE = (
+    '<svg class="x-icon" viewBox="0 0 24 24" fill="#0f1419">'
+    '<path d="M12 3l1.9 5.8L20 10l-6.1 1.2L12 17l-1.9-5.8L4 10l6.1-1.2z"/></svg>'
+)
+_X_SVG_LOCK = (
+    '<svg class="x-lock" viewBox="0 0 24 24" fill="#0f1419">'
+    '<path d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5zm-3 8V7a3 3 0 1 1 6 0v3H9z"/></svg>'
+)
+_X_SVG_FEATHER = (
+    '<svg class="x-icon" viewBox="0 0 24 24" fill="none" stroke="#ffffff" '
+    'stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'
+    '<path d="M20.24 12.24a6 6 0 0 0-8.49-8.49L5 10.5V19h8.5z"/>'
+    '<line x1="16" y1="8" x2="2" y2="22"/><line x1="17.5" y1="15" x2="9" y2="15"/></svg>'
+)
+_X_SVG_IMAGE = (
+    '<svg class="x-icon" viewBox="0 0 24 24" fill="none" stroke="#1d9bf0" '
+    'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+    '<rect x="3" y="3" width="18" height="18" rx="2"/>'
+    '<circle cx="8.5" cy="8.5" r="1.5"/>'
+    '<polyline points="21 15 16 10 5 21"/></svg>'
+)
+
+
+def _x_status_bar(clock):
+    """X風スマホ画面上部のステータスバー（時刻・5G・電池）。"""
+    return (
+        f'<div class="x-status"><span>{clock}</span>'
+        '<span class="x-status-icons"><span>5G</span><span>🔋</span></span></div>'
+    )
+
+
+def _x_top_home():
+    """Xのホーム画面の上部バー（自分のアイコン＋𝕏ロゴ＋スパークル）。"""
+    return (
+        '<div class="x-topbar"><span class="x-top-ava">🙂</span>'
+        '<span class="x-logo">𝕏</span>'
+        '<span class="x-top-side">' + _X_SVG_SPARKLE + "</span></div>"
+    )
+
+
+def _x_tabs():
+    """Xのホーム画面のタブ（おすすめ／フォロー中）。"""
+    return (
+        '<div class="x-tabs"><span class="x-tab">おすすめ</span>'
+        '<span class="x-tab active">フォロー中</span></div>'
+    )
+
+
+def _x_fab():
+    """右下の投稿ボタン（＋）風の装飾。"""
+    return '<div class="x-fab">' + _X_SVG_FEATHER + "</div>"
+
+
+def _x_bottom_nav(badge_msg=False, badge_bell=None):
+    """X風スマホ枠下部のナビゲーション（ホーム／検索／通知／メッセージ、装飾）。"""
+    bell = (
+        '<span class="x-nav-item">' + _X_SVG_BELL
+        + (f'<span class="x-nav-badge">{badge_bell}</span>' if badge_bell else "")
+        + "</span>"
+    )
+    mail = (
+        '<span class="x-nav-item">' + _X_SVG_MAIL
+        + ('<span class="x-nav-badge">1</span>' if badge_msg else "")
+        + "</span>"
+    )
+    return (
+        '<div class="x-bottomnav">' + _X_SVG_HOME + _X_SVG_SEARCH + bell + mail + "</div>"
+    )
+
+
+def _x_detail_head(title, sub=None):
+    """Xの詳細画面の見出し（戻る矢印＋タイトル）。"""
+    return (
+        '<div class="x-detail-head"><span class="x-back">‹</span><div>'
+        f'<div class="x-detail-title">{_html.escape(title)}</div>'
+        + (f'<div class="x-detail-sub">{_html.escape(sub)}</div>' if sub else "")
+        + "</div></div>"
+    )
+
+
+def _x_post_html(avatar, name, username, time, body, replies=None, reposts=None,
+                 likes=None, views=None, locked=False, rt_on=False, like_on=False,
+                 attach=None, alert=False, big=False, detail_time=None):
+    """Xのポスト1件分のHTMLを返す（アイコン行つき）。"""
+    lock = _X_SVG_LOCK if locked else ""
+    rt_cls = "x-act on-rt" if rt_on else "x-act"
+    like_cls = "x-act on-like" if like_on else "x-act"
+    actions = (
+        '<div class="x-actions">'
+        f'<span class="x-act">{_X_SVG_REPLY}<span>{replies or ""}</span></span>'
+        f'<span class="{rt_cls}">{_X_SVG_REPOST}<span>{reposts or ""}</span></span>'
+        f'<span class="{like_cls}">{_X_SVG_HEART}<span>{likes or ""}</span></span>'
+        f'<span class="x-act">{_X_SVG_VIEWS}<span>{views or ""}</span></span>'
+        '<span class="x-act-set">' + _X_SVG_BOOKMARK + _X_SVG_SHARE + "</span></div>"
+    )
+    body_cls = "x-body big" if big else "x-body"
+    time_html = f'<div class="x-post-time">{_html.escape(detail_time)}</div>' if detail_time else ""
+    cls = "x-post alert" if alert else "x-post"
+    return (
+        f'<div class="{cls}"><span class="x-ava">{avatar}</span>'
+        '<div class="x-post-main"><div class="x-name-row">'
+        f'<span class="x-name">{_html.escape(name)}</span>' + lock
+        + f'<span class="x-handle">@{_html.escape(username)} · {_html.escape(time)}</span>'
+        '<span class="x-dots">•••</span></div>'
+        f'<div class="{body_cls}">{_html.escape(body)}</div>'
+        + (attach or "") + time_html + actions + "</div></div>"
+    )
+
+
+def _x_mini_post_html(avatar, name, username, time, body, locked=False):
+    """引用・スクリーンショット用の小さいポスト表示（アクション行なし）。"""
+    lock = _X_SVG_LOCK if locked else ""
+    return (
+        '<div class="x-name-row">'
+        f'<span class="x-ava sm">{avatar}</span>'
+        f'<span class="x-name">{_html.escape(name)}</span>' + lock
+        + f'<span class="x-handle">@{_html.escape(username)} · {_html.escape(time)}</span></div>'
+        f'<div class="x-body">{_html.escape(body)}</div>'
+    )
+
+
+def _x_shot_html(caption=None):
+    """鍵アカ投稿のスクリーンショット（画像添付風）のHTMLを返す。"""
+    inner = _x_mini_post_html(
+        "🙂", "そらの裏アカ", "sora_ura", "22:14",
+        "〇〇のやつ、ほんとにむかつく。もう知らない…💢", locked=True)
+    cap = f'<div class="x-shot-cap">{_html.escape(caption)}</div>' if caption else ""
+    return (
+        '<div class="x-shot"><div class="x-shot-label">📷 スクリーンショット</div>'
+        + inner + cap + "</div>"
+    )
+
+
+def x_home_screen(clock, inner, tabs=True, fab=True, badge_msg=False, badge_bell=None):
+    """Xのホーム（タイムライン）画面風に、ポスト群をスマホ枠で表示する。"""
+    html = (
+        '<div class="x-phone">'
+        + _x_status_bar(clock)
+        + _x_top_home()
+        + (_x_tabs() if tabs else "")
+        + inner
+        + (_x_fab() if fab else "")
+        + _x_bottom_nav(badge_msg=badge_msg, badge_bell=badge_bell)
+        + "</div>"
+    )
+    st.markdown(html, unsafe_allow_html=True)
+
+
+def x_detail_screen(clock, title, sub, inner):
+    """Xの詳細画面（ポストのスレッド表示など）風にスマホ枠で表示する。"""
+    html = (
+        '<div class="x-phone">'
+        + _x_status_bar(clock)
+        + _x_detail_head(title, sub)
+        + inner
+        + _x_bottom_nav()
+        + "</div>"
+    )
+    st.markdown(html, unsafe_allow_html=True)
+
+
+def x_profile_screen(clock):
+    """鍵付きアカウントのプロフィール画面風にスマホ枠で表示する（場面1用）。"""
+    html = (
+        '<div class="x-phone">'
+        + _x_status_bar(clock)
+        + '<div class="x-detail-head"><span class="x-back">‹</span><div>'
+        + '<div class="x-detail-title">そらの裏アカ ' + _X_SVG_LOCK + "</div>"
+        + '<div class="x-detail-sub">3件のポスト</div></div></div>'
+        + '<div class="x-cover"></div>'
+        + '<div class="x-profile-body"><div class="x-profile-top">'
+        + '<span class="x-ava big">🙂</span>'
+        + '<span class="x-followbtn">プロフィールを編集</span></div>'
+        + '<div class="x-profile-name">そらの裏アカ ' + _X_SVG_LOCK + "</div>"
+        + '<div class="x-profile-handle">@sora_ura</div>'
+        + '<div class="x-locknote"><span>🔒</span><span>'
+        + '<span class="ttl">鍵付きアカウント</span><br>'
+        + "ポストはフォロワーだけが見られます。フォロワー以外の人には、"
+        + "ポストの内容は表示されません。</span></div>"
+        + '<div class="x-counts"><span><b>8</b> フォロー中</span>'
+        + '<span><b>12</b> フォロワー</span></div>'
+        + "</div>"
+        + '<div class="x-follower-list"><span class="ttl">フォロワー（12人）</span><br>'
+        + "ゆい、みく、りく、さくら…ほか8人</div>"
+        + _x_bottom_nav()
+        + "</div>"
+    )
+    st.markdown(html, unsafe_allow_html=True)
+
+
+def x_dm_screen(clock, name, username, avatar, messages, attachment=None,
+                time_divider=None):
+    """XのDM画面風に、吹き出しでメッセージを表示する。messages は ("other"/"me", 本文)。"""
+    rows = []
+    if time_divider:
+        rows.append(f'<div class="x-msg-time">{_html.escape(time_divider)}</div>')
+    for who, text in messages:
+        if who == "me":
+            rows.append(
+                f'<div class="x-msg-row"><div class="x-msg me">{_html.escape(text)}</div></div>'
+            )
+        else:
+            rows.append(
+                f'<div class="x-msg-row"><span class="x-ava sm">{avatar}</span>'
+                f'<div class="x-msg">{_html.escape(text)}</div></div>'
+            )
+    if attachment:
+        rows.append(attachment)
+    html = (
+        '<div class="x-phone">'
+        + _x_status_bar(clock)
+        + '<div class="x-detail-head"><span class="x-back">‹</span>'
+        + f'<span class="x-ava sm">{avatar}</span><div>'
+        + f'<div class="x-detail-title">{_html.escape(name)}</div>'
+        + f'<div class="x-detail-sub">@{_html.escape(username)}</div></div></div>'
+        + '<div class="x-dm-body">' + "".join(rows) + "</div>"
+        + '<div class="x-dm-input"><span>メッセージを入力</span>'
+        + '<span class="ig-input-icons">' + _X_SVG_IMAGE + "</span></div>"
+        + "</div>"
+    )
+    st.markdown(html, unsafe_allow_html=True)
+
+
+def x_dm_list_screen(clock, rows_data):
+    """Xのメッセージ一覧風に、複数人からのメッセージを表示する。
+
+    rows_data は (アバター絵文字, 名前, ユーザー名, プレビュー, 時刻, 未読フラグ)。
+    """
+    rows = []
+    for avatar, name, username, preview, time, unread in rows_data:
+        cls = "x-dm-list-row unread" if unread else "x-dm-list-row"
+        dot = '<span class="x-unread-dot"></span>' if unread else ""
+        rows.append(
+            f'<div class="{cls}"><span class="x-ava">{avatar}</span><div>'
+            '<div class="x-name-row">'
+            f'<span class="x-name">{_html.escape(name)}</span>'
+            f'<span class="x-handle">@{_html.escape(username)}</span></div>'
+            f'<div class="prev">{_html.escape(preview)}</div></div>'
+            f'<span class="tm">{time}</span>{dot}</div>'
+        )
+    html = (
+        '<div class="x-phone">'
+        + _x_status_bar(clock)
+        + '<div class="x-detail-head"><span class="x-top-ava">🙂</span><div>'
+        + '<div class="x-detail-title">メッセージ</div></div></div>'
+        + "".join(rows)
+        + _x_bottom_nav(badge_msg=True)
+        + "</div>"
+    )
+    st.markdown(html, unsafe_allow_html=True)
+
+
+# ---------- v9: 鍵垢シナリオの選択肢をX風にする（表示のみ） ----------
+_LOCKED_CHOICE_CONTEXTS = {
+    "start": "post",      # 場面1：投稿前の操作
+    "written": "reply",   # 場面2：自分のポストへの返信が来ている場面
+    "night": "reply",     # 場面3：返信が来ている場面
+    "nextday": "plain",   # 場面2（別ルート）：学校で直接会う場面
+    "morning": "dm",      # 場面4：DMで知らされた場面
+    "apology": "plain",   # 場面5：直接謝る場面
+    "spread": "plain",    # 場面5：拡散していく場面
+    "school": "plain",    # 場面6：先生・家の人の場面
+}
+
+_X_CHOICE_CSS_COMMON = _IG_CHOICE_CSS_COMMON
+_X_CHOICE_CSS_BY_CONTEXT = {
+    # 投稿作成の文脈：白地＋グレーの丸枠ボタン（ホバーでXブルー）
+    "post": (
+        '[data-testid="stAppViewContainer"] .stButton > button {'
+        ' background-color: #ffffff; color: #0f1419;'
+        ' border: 1.5px solid #cfd9de; border-radius: 999px; }'
+        '[data-testid="stAppViewContainer"] .stButton > button:hover {'
+        ' border-color: #1d9bf0; color: #1d9bf0; background-color: #ffffff; }'
+    ),
+    "plain": (
+        '[data-testid="stAppViewContainer"] .stButton > button {'
+        ' background-color: #ffffff; color: #0f1419;'
+        ' border: 1.5px solid #cfd9de; border-radius: 999px; }'
+        '[data-testid="stAppViewContainer"] .stButton > button:hover {'
+        ' border-color: #1d9bf0; color: #1d9bf0; background-color: #ffffff; }'
+    ),
+    # 返信の文脈：入力欄まわりの候補チップ風ボタン
+    "reply": (
+        '[data-testid="stAppViewContainer"] .stButton > button {'
+        ' background-color: #eff3f4; color: #0f1419;'
+        ' border: 1.5px solid #eff3f4; border-radius: 999px; padding-left: 1.3rem; }'
+        '[data-testid="stAppViewContainer"] .stButton > button:hover {'
+        ' background-color: #e8f5fe; border-color: #1d9bf0; color: #0f1419; }'
+    ),
+    # DMの文脈：メッセージ入力欄まわりの候補風ボタン
+    "dm": (
+        '[data-testid="stAppViewContainer"] .stButton > button {'
+        ' background-color: #ffffff; color: #0f1419;'
+        ' border: 1.5px solid #cfd9de; border-radius: 999px; padding-left: 1.3rem; }'
+        '[data-testid="stAppViewContainer"] .stButton > button:hover {'
+        ' border-color: #1d9bf0; color: #1d9bf0; background-color: #ffffff; }'
+    ),
+}
+
+
+def _x_choice_style(context):
+    """鍵垢シナリオ画面用に、背景と選択肢ボタンの見た目をX風にするCSSを差し込む。"""
+    css = _X_CHOICE_CSS_COMMON + _X_CHOICE_CSS_BY_CONTEXT.get(
+        context, _X_CHOICE_CSS_BY_CONTEXT["plain"])
+    st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
+
+
+def _x_simple_button_style():
+    """結末・「その後」画面の次へ進むボタンを、スマホ枠と同じ幅のX風ボタンにする。"""
+    _x_choice_style("post")
+
+
+def _x_choice_bar(context):
+    """選択肢ボタンの上に、場面の文脈に合わせた入力欄風バーを表示する（装飾）。"""
+    if context == "post":
+        st.markdown(
+            '<div class="x-composebar"><span class="x-top-ava">🙂</span>'
+            '<span class="ph">いまどうしてる？</span>'
+            '<span class="x-postbtn">ポストする</span></div>',
+            unsafe_allow_html=True,
+        )
+    elif context == "reply":
+        st.markdown(
+            '<div class="x-choicebar"><span>ポストへの返信を入力</span>'
+            '<span class="ig-input-icons">' + _X_SVG_IMAGE + "</span></div>",
+            unsafe_allow_html=True,
+        )
+    elif context == "dm":
+        st.markdown(
+            '<div class="x-choicebar"><span>メッセージを入力</span>'
+            '<span class="ig-input-icons">' + _X_SVG_IMAGE + "</span></div>",
+            unsafe_allow_html=True,
         )
 
 
@@ -7604,94 +8464,142 @@ LOCKED_CLOCKS = {
 
 def render_locked_play(node_id, node):
     clock = LOCKED_CLOCKS.get(node_id, "22:14")
-    app_header("スナップ広場", clock, "#6d28b8")
     story_box(node["text"])
     st.write("")
     if node_id == "start":
-        post_card("🔒 そらの裏アカ @sora_ura", "鍵付きアカウント",
-                  "フォロワー 12人 ・ フォロワーだけが見られます\n"
-                  "フォロワー：ゆい、みく、りく、さくら…ほか8人")
+        # 場面1：鍵付きアカウントのプロフィールを、Xのプロフィール画面風に表示する
+        x_profile_screen(clock)
         notify_bar("💬 みくからDMが届いています（未読 1件）")
     elif node_id == "written":
-        post_card("🔒 そらの裏アカ @sora_ura", "22:14 ・ フォロワーのみ",
-                  "〇〇のやつ、ほんとにむかつく。もう知らない…💢",
-                  foot="♡ 3　💬 3")
-        chat_bubble("assistant", "ゆい", "🌸", "22:16", "それはひどいね…大丈夫？")
-        chat_bubble("assistant", "みく", "💬", "22:18", "何があったか、今度聞くね")
-        chat_bubble("assistant", "りく", "⚽", "22:21", "えっ、何があったの？大丈夫？")
+        # 場面2：自分のポストと、フォロワーからの返信をスレッド表示する
+        inner = _x_post_html(
+            "🙂", "そらの裏アカ", "sora_ura", "22:14",
+            "〇〇のやつ、ほんとにむかつく。もう知らない…💢",
+            replies="3", reposts="0", likes="3", locked=True, big=True,
+            detail_time="22:14 · フォロワーのみ",
+        )
+        inner += _x_post_html("🌸", "ゆい", "yui_chan", "22:16",
+                              "それはひどいね…大丈夫？")
+        inner += _x_post_html("💬", "みく", "miku_chan", "22:18",
+                              "何があったか、今度聞くね")
+        inner += _x_post_html("⚽", "りく", "riku_55", "22:21",
+                              "えっ、何があったの？大丈夫？")
+        x_detail_screen(clock, "ポスト", None, inner)
     elif node_id == "night":
-        post_card("🔒 そらの裏アカ @sora_ura", "22:14 ・ フォロワーのみ",
-                  "〇〇のやつ、ほんとにむかつく。もう知らない…💢",
-                  foot="♡ 3　💬 4")
-        chat_bubble("assistant", "さくら", "🌷", "22:58",
-                    "ねえ、明日の持ち物って体操服だっけ？")
+        # 場面3：その夜。フォロワーから他愛のない返信が来ている
+        inner = _x_post_html(
+            "🙂", "そらの裏アカ", "sora_ura", "22:14",
+            "〇〇のやつ、ほんとにむかつく。もう知らない…💢",
+            replies="4", reposts="0", likes="3", locked=True, big=True,
+            detail_time="22:14 · フォロワーのみ",
+        )
+        inner += _x_post_html("🌷", "さくら", "sakura_saku", "22:58",
+                              "ねえ、明日の持ち物って体操服だっけ？")
+        x_detail_screen(clock, "ポスト", None, inner)
     elif node_id == "nextday":
+        # 場面2（別ルート）：学校で直接会って話す場面（SNS画面は出さない）
         chat_bubble("assistant", "友だち", "🙂", "08:05",
                     "昨日は言いすぎた。ごめん")
     elif node_id == "morning":
-        post_card("🔒 そらの裏アカ @sora_ura", "22:14 ・ フォロワーのみ",
-                  "〇〇のやつ、ほんとにむかつく。もう知らない…💢",
-                  foot="♡ 3　💬 4")
+        # 場面4：翌朝。みくからのDMで、スクショの流出を知る
+        inner = _x_post_html(
+            "🙂", "そらの裏アカ", "sora_ura", "22:14",
+            "〇〇のやつ、ほんとにむかつく。もう知らない…💢",
+            replies="4", reposts="0", likes="3", locked=True,
+        )
+        x_home_screen(clock, inner, tabs=False, fab=False)
         notify_bar("朝、みくからメッセージが届きました（💬 DM 未読 1件）")
-        chat_bubble("assistant", "みく", "💬", "07:48",
-                    "ねえ…これ、あなたの投稿じゃない？スクショが、他のクラスの子の"
-                    "ところにも回ってるみたい💦")
-        post_card("📷 みくが送ってきた画像", "07:49 ・ スクリーンショット",
-                  "（あなたの鍵アカ投稿のスクショ。鍵マークのついた画面が、"
-                  "そのまま写っています）")
+        x_dm_screen(
+            clock, "みく", "miku_chan", "💬",
+            [("other", "ねえ…これ、あなたの投稿じゃない？スクショが、他のクラスの子の"
+              "ところにも回ってるみたい💦")],
+            attachment=_x_shot_html(
+                "（あなたの鍵アカ投稿のスクショ。鍵マークのついた画面が、"
+                "そのまま写っています）"),
+            time_divider="今日 07:48",
+        )
     elif node_id == "apology":
+        # 場面5：直接謝りに行く場面＋みくからのDM
         chat_bubble("assistant", "書かれた友だち", "🙂", "12:15",
                     "…直接言いに来てくれたのは、うれしい。でも、正直まだモヤモヤする。"
                     "しばらくは、ちょっと距離を置きたいな")
-        chat_bubble("assistant", "みく", "💬", "12:40",
-                    "先生が間に入ってくれるって。あと、学校から家の人にも"
-                    "連絡が行くみたい…")
+        x_dm_screen(
+            clock, "みく", "miku_chan", "💬",
+            [("other", "先生が間に入ってくれるって。あと、学校から家の人にも"
+              "連絡が行くみたい…")],
+            time_divider="今日 12:40",
+        )
     elif node_id == "spread":
-        post_card("📷 まとめアカウント @matome_ch", "16:58 ・ 公開",
-                  "【話題】鍵アカの愚痴スクショ、出回ってるらしい",
-                  foot="♡ 12　🔁 9")
-        chat_bubble("assistant", "ゆい", "🌸", "17:05",
-                    "ねえ、大丈夫…？スクショ、回ってきちゃった。心配で…")
-        chat_bubble("assistant", "フォロワーの1人", "👤", "17:12",
-                    "これ面白いね、他のグループにも送っちゃった（笑）")
-        chat_bubble("assistant", "みく", "💬", "17:20",
-                    "送った人に「消して」って言ったけど、もう何人にも回ってるって…")
-        chat_bubble("assistant", "クラスの子", "👤", "17:22",
-                    "これ、うちの学校の話じゃない…？")
+        # 場面5：スクショがまとめアカウントに載り、拡散していく場面
+        inner = _x_post_html(
+            "📷", "まとめアカウント", "matome_ch", "16:58",
+            "【話題】鍵アカの愚痴スクショ、出回ってるらしい",
+            replies="9", reposts="9", likes="12", views="1.2万",
+            rt_on=True, attach=_x_shot_html(),
+        )
+        inner += _x_post_html("👤", "フォロワーの1人", "follower_san", "17:12",
+                              "これ面白いね、他のグループにも送っちゃった（笑）")
+        inner += _x_post_html("👤", "クラスの子", "classmate_6", "17:22",
+                              "これ、うちの学校の話じゃない…？")
+        x_home_screen(clock, inner, badge_bell="3")
         notify_bar("リポストが増えています（🔁 9 → 27）")
         notify_bar("書かれた友だちから、メッセージが届きました")
-        chat_bubble("assistant", "書かれた友だち", "🙂", "17:26",
-                    "ねえ…あの投稿、私のことだよね。鍵アカでも、見えちゃうんだね…")
+        x_dm_list_screen(clock, [
+            ("🌸", "ゆい", "yui_chan",
+             "ねえ、大丈夫…？スクショ、回ってきちゃった。心配で…", "17:05", False),
+            ("💬", "みく", "miku_chan",
+             "送った人に「消して」って言ったけど、もう何人にも回ってるって…", "17:20", False),
+            ("🙂", "書かれた友だち", "tomodachi",
+             "ねえ…あの投稿、私のことだよね。鍵アカでも、見えちゃうんだね…", "17:26", True),
+        ])
     elif node_id == "school":
+        # 場面6：先生に呼ばれる場面＋家の人からのメッセージ
         chat_bubble("assistant", "先生", "🧑‍🏫", "09:10",
                     "話を聞かせてください。書いた理由も、広がってしまったことも、"
                     "いっしょに整理しましょう")
         notify_bar("学校から、家の人に連絡が行きました")
-        chat_bubble("assistant", "家の人", "🏠", "18:30",
-                    "学校から聞いたよ。今日はゆっくり話そう")
+        x_dm_screen(
+            clock, "家の人", "kazoku", "🏠",
+            [("other", "学校から聞いたよ。今日はゆっくり話そう")],
+            time_divider="今日 18:30",
+        )
+    # 選択肢ボタン（この後にメイン側で描画される）を、場面の文脈に合わせた
+    # X風の見た目にする（ボタン自体とラベルは従来のまま）
+    _context = _LOCKED_CHOICE_CONTEXTS.get(node_id, "plain")
+    _x_choice_style(_context)
+    _x_choice_bar(_context)
 
 
 def render_locked_ending():
-    post_card("📷 まとめアカウント @matome_ch", "08:12 ・ 公開",
-              "【拡散希望】鍵アカで友だちの悪口を書いてた子がいるらしい…\n"
-              "（スクリーンショットの画像が添付されています）",
-              foot="♡ 34　🔁 58")
+    _x_simple_button_style()
+    inner = _x_post_html(
+        "📷", "まとめアカウント", "matome_ch", "08:12",
+        "【拡散希望】鍵アカで友だちの悪口を書いてた子がいるらしい…",
+        replies="47", reposts="58", likes="34", views="5.6万",
+        rt_on=True, attach=_x_shot_html(),
+    )
+    x_home_screen("08:12", inner, tabs=False)
     if ss.ending_node == "end_trap":
         notify_bar("コメントが次々に増えています（💬 3件 → 12件 → 47件 → 96件）")
-        chat_bubble("assistant", "だれか1", "👤", "08:15", "え、ひどくない？")
-        chat_bubble("assistant", "だれか2", "👤", "08:19",
-                    "鍵アカなら何書いてもいいと思ったの？")
-        chat_bubble("assistant", "だれか3", "👤", "08:26",
-                    "書かれた人の気持ち、考えたことある？")
-        chat_bubble("assistant", "だれか4", "👤", "08:31",
-                    "同じ学校の子らしいよ…")
-        post_card("📷 まとめアカウント @matome_ch", "09:02 ・ 公開",
-                  "（続報）コメント欄、まだ増えています",
-                  foot="♡ 128　🔁 210")
+        inner = _x_post_html("👤", "だれか1", "dareka_1", "08:15",
+                             "え、ひどくない？")
+        inner += _x_post_html("👤", "だれか2", "dareka_2", "08:19",
+                              "鍵アカなら何書いてもいいと思ったの？")
+        inner += _x_post_html("👤", "だれか3", "dareka_3", "08:26",
+                              "書かれた人の気持ち、考えたことある？")
+        inner += _x_post_html("👤", "だれか4", "dareka_4", "08:31",
+                              "同じ学校の子らしいよ…")
+        inner += _x_post_html(
+            "📷", "まとめアカウント", "matome_ch", "09:02",
+            "（続報）コメント欄、まだ増えています",
+            replies="96", reposts="210", likes="128", views="9.8万",
+            rt_on=True)
+        x_home_screen("09:02", inner, tabs=False)
     else:  # end_trap_light
         notify_bar("コメントが増えています（💬 3件 → 8件）")
-        chat_bubble("assistant", "だれか", "👤", "08:15",
-                    "消したみたいだけど、スクショは残るよね…")
+        inner = _x_post_html("👤", "だれか", "dareka_1", "08:15",
+                             "消したみたいだけど、スクショは残るよね…")
+        x_home_screen("08:15", inner, tabs=False)
 
 
 # ---------- シナリオ3（ゲーム）：チャットUI ----------
@@ -7744,50 +8652,155 @@ def _gl_stamp(name, stamp):
             f' がスタンプを送信しました</div><div class="gl-stamp">{stamp}</div>')
 
 
-def game_bubbles(include_current):
-    """ゲーム画面風：ステータスバー＋チャットログ形式で会話を再現する（v4）。"""
+def _fn_other(name, time, text, new=False):
+    """フォートナイト風チャット：相手（タロウ／ユウキ）の吹き出し。"""
+    name_cls = "fn-name-yuki" if "ユウキ" in name else "fn-name-taro"
+    cls = "fn-msg other new" if new else "fn-msg other"
+    return (f'<div class="{cls}"><div class="fn-bub">'
+            f'<div class="fn-mhead"><span class="{name_cls}">{_html.escape(name)}</span>'
+            f'<span class="fn-mtime">{time}</span></div>'
+            f'{_html.escape(text)}</div></div>')
+
+
+def _fn_me(time, text):
+    """フォートナイト風チャット：自分の吹き出し（右寄せ・水色）。"""
+    return (f'<div class="fn-msg me"><div class="fn-bub">'
+            f'<div class="fn-mhead"><span class="fn-name-me">あなた</span>'
+            f'<span class="fn-mtime">{time}</span></div>'
+            f'{_html.escape(text)}</div></div>')
+
+
+def _fn_sys(text):
+    return f'<div class="fn-sys">―― {_html.escape(text)} ――</div>'
+
+
+def _fn_stamp(name, stamp):
+    return (f'<div class="fn-typing">{_html.escape(name)} がスタンプを送信しました</div>'
+            f'<div class="fn-stamp">{stamp}</div>')
+
+
+def _fn_topbar():
+    return ('<div class="fn-topbar"><div class="fn-player">'
+            '<span class="fn-ava">🦊</span><span>そら</span>'
+            '<span class="fn-lv">Lv.12</span></div>'
+            '<div class="fn-chips"><span class="fn-chip">🪙 1,240</span>'
+            '<span class="fn-chip">⭐ 350</span><span class="fn-chip">⚙️</span></div></div>')
+
+
+def _fn_party(status):
+    members = [("🦊", "そら", True), ("🎮", "タロウ", False), ("⚔", "ユウキ", False)]
+    cards = []
+    for ava, name, is_me in members:
+        cls = "fn-member me" if is_me else "fn-member"
+        label = f"{name}（あなた）" if is_me else name
+        cards.append(
+            f'<div class="{cls}"><div class="fn-mname">{ava} {label}</div>'
+            f'<div class="fn-mstat">{status}</div></div>'
+        )
+    return '<div class="fn-party">' + "".join(cards) + "</div>"
+
+
+# マッチ中の「残り人数」風の装飾（場面が進むほど減っていく・演出専用）
+FN_REMAINING = {"talk1": 42, "talk2": 35, "q1": 31, "talk3": 28,
+                "q2": 24, "talk4": 19, "q3": 15, "q4": 11}
+
+
+def _fn_frame(mode, log_html, node_id=None):
+    """フォートナイト風ゲーム画面の枠。
+
+    mode: "lobby"（ロビー：パーティ一覧＋プレイボタン装飾）
+          "match"（マッチ中：ステータスチップ＋チャット）
+          "end"  （結末：ロビーに戻った表示＋チャット）
+          "after"（その後：チャットのみ）
+    """
+    parts = ['<div class="fn-frame">', _fn_topbar()]
+    if mode == "lobby":
+        parts.append(_fn_party("🟢 準備OK"))
+        parts.append('<div class="fn-playrow"><span class="fn-playbtn">▶ プレイ</span></div>')
+    elif mode == "match":
+        remaining = FN_REMAINING.get(node_id, 24)
+        parts.append(
+            '<div class="fn-modebar"><span class="fn-mode">⚔ マッチ中</span>'
+            f'<span class="fn-chip">残り {remaining}人</span>'
+            '<span class="fn-chip">⏱ ストーム接近中</span></div>'
+        )
+        parts.append(_fn_party("🎮 プレイ中"))
+    elif mode == "end":
+        parts.append(
+            '<div class="fn-modebar"><span class="fn-mode lobby">🏠 ロビー</span>'
+            '<span class="fn-chip">マッチが終了しました</span></div>'
+        )
+    parts.append(
+        '<div class="fn-chat"><div class="fn-chat-title">💬 パーティーチャット</div>'
+        + log_html + "</div>"
+    )
+    if mode in ("lobby", "match"):
+        parts.append(
+            '<div class="fn-input"><span>チャットを入力…</span>'
+            '<span class="fn-send">送信</span></div>'
+        )
+    parts.append("</div>")
+    return "".join(parts)
+
+
+def _fn_log_lines(include_current):
+    """パーティーチャットの発言列（HTML）を組み立てる。会話内容・順序は従来どおり。"""
     nodes = SCENARIOS["game"]["nodes"]
     by_stage = {}
     for nid, n in nodes.items():
         if n.get("stage"):
             by_stage[n["stage"]] = (nid, n)
     lines = []
-    lines.append(_gl_sys("ゲームトークに接続しました"))
-    lines.append(_gl_sys("タロウ がパーティに参加しました"))
-    lines.append(_gl_sys("ユウキ⚔ がパーティに参加しました"))
+    lines.append(_fn_sys("ゲームトークに接続しました"))
+    lines.append(_fn_sys("タロウ がパーティに参加しました"))
+    lines.append(_fn_sys("ユウキ⚔ がパーティに参加しました"))
     for who, text, t in GAME_INTRO:
         if who == "other":
-            lines.append(_gl_other("タロウ🎮", t, text))
+            lines.append(_fn_other("タロウ🎮", t, text))
         else:
-            lines.append(_gl_me(t, text))
-    lines.append(_gl_stamp("タロウ🎮", "🎉"))
-    lines.append(_gl_other("ユウキ⚔", "16:03", "よろしくね〜！今日は3人で勝とう！"))
+            lines.append(_fn_me(t, text))
+    lines.append(_fn_stamp("タロウ🎮", "🎉"))
+    lines.append(_fn_other("ユウキ⚔", "16:03", "よろしくね〜！今日は3人で勝とう！"))
     for stage, label in ss.history:
         if stage == nodes["start"]["stage"]:
             continue
         nid, n = by_stage[stage]
-        lines.append(_gl_other("タロウ🎮", n["time"], n["ask"]))
+        lines.append(_fn_other("タロウ🎮", n["time"], n["ask"]))
         reply = next((c.get("reply", label) for c in n["choices"]
                       if c["label"] == label), label)
-        lines.append(_gl_me(n["time"], reply))
+        lines.append(_fn_me(n["time"], reply))
         if nid in GAME_SYS_AFTER:
-            lines.append(_gl_sys(GAME_SYS_AFTER[nid]))
+            lines.append(_fn_sys(GAME_SYS_AFTER[nid]))
         if nid in GAME_STAMP_AFTER:
-            lines.append(_gl_stamp("タロウ🎮", GAME_STAMP_AFTER[nid]))
+            lines.append(_fn_stamp("タロウ🎮", GAME_STAMP_AFTER[nid]))
         for pname, ptime, ptext in GAME_PARTY_AFTER.get(nid, []):
-            lines.append(_gl_other(pname, ptime, ptext))
+            lines.append(_fn_other(pname, ptime, ptext))
     if include_current:
         cur = nodes[ss.node]
         if cur.get("ask"):
-            lines.append('<div class="gl-line gl-typing">タロウ が入力中…</div>')
-            lines.append(_gl_other("タロウ🎮", cur["time"], cur["ask"], new=True))
-    log_html = "".join(lines)
+            lines.append('<div class="fn-typing">タロウ が入力中…</div>')
+            lines.append(_fn_other("タロウ🎮", cur["time"], cur["ask"], new=True))
+    return lines
+
+
+def game_bubbles(include_current):
+    """フォートナイト風：ロビー／マッチ画面＋パーティーチャットで会話を再現する（v10）。"""
+    log_html = "".join(_fn_log_lines(include_current))
+    mode = "lobby" if ss.node == "start" else "match"
+    st.markdown(_fn_frame(mode, log_html, ss.node), unsafe_allow_html=True)
+
+
+def render_game_ending():
+    """結末画面（ゲーム）：チャットの締め＋現実への切り替わりを示してから本文へ渡す。"""
+    _fn_simple_button_style()
+    lines = _fn_log_lines(include_current=False)
+    lines.append(_fn_sys("マッチが終了しました"))
+    lines.append(_fn_sys("ログアウトしました"))
+    st.markdown(_fn_frame("end", "".join(lines)), unsafe_allow_html=True)
     st.markdown(
-        '<div class="game-frame">'
-        '<div class="game-status"><span>🗺️ はじまりの町</span>'
-        '<span>Lv.12 そら　HP<span class="game-hp"><span></span></span>82/100</span>'
-        '<span>🪙 1,240　👥 3人　⚙️</span></div>'
-        f'<div class="game-log">{log_html}</div></div>',
+        '<div class="fn-transition">📵 ゲームの画面は、ここまでです'
+        '<span class="fn-tr-sub">―― このあと起きたことは、ゲームの中ではなく、'
+        '現実の場面です ――</span></div>',
         unsafe_allow_html=True,
     )
 
@@ -7797,9 +8810,67 @@ def render_game_play(node):
         story_box(node["text"])
         st.write("")
         game_bubbles(include_current=False)
+        _fn_choice_style("play")
     else:
         game_bubbles(include_current=True)
         st.caption("どう返事する？　下のボタンから選んでね")
+        _fn_choice_style("chat")
+        _fn_choice_bar()
+
+
+# ---------- v10: ゲームシナリオの選択肢をフォートナイト風にする（表示のみ） ----------
+# 選択肢ボタン自体は従来のStreamlitボタンのまま（ラベル＝ログ記録に使うため不変）。
+# ここでは「背景＋ボタン見た目」のCSSと、チャット入力欄風バーの装飾だけを差し込む。
+_FN_CHOICE_CSS_COMMON = (
+    '[data-testid="stAppViewContainer"] { background-color: rgba(25, 18, 51, 0.05); }'
+    '[data-testid="stAppViewContainer"] .stButton > button {'
+    ' white-space: normal; height: auto; text-align: left; line-height: 1.5; }'
+)
+_FN_CHOICE_CSS_BY_CONTEXT = {
+    # 導入場面：ロビーの「プレイ」ボタンのような大きな黄色ボタン
+    "play": (
+        '[data-testid="stAppViewContainer"] .stButton > button {'
+        ' background: linear-gradient(180deg, #ffe93c, #ffc61a); color: #23233a;'
+        ' border: none; border-radius: 6px; font-size: 1.3rem; font-weight: 900;'
+        ' font-style: italic; letter-spacing: 0.08em; text-align: center;'
+        ' padding: 0.85rem 1.2rem;'
+        ' clip-path: polygon(1.2% 0, 100% 0, 98.8% 100%, 0 100%); }'
+        '[data-testid="stAppViewContainer"] .stButton > button:hover {'
+        ' background: linear-gradient(180deg, #fff06a, #ffd21f); color: #23233a; }'
+    ),
+    # チャット場面：入力欄まわりのクイック返信チップ風ボタン（角ばった濃紺＋水色枠）
+    "chat": (
+        '[data-testid="stAppViewContainer"] .stButton > button {'
+        ' background-color: rgba(13, 10, 34, 0.94); color: #eaf6ff;'
+        ' border: 2px solid #37c8f5; border-radius: 6px;'
+        ' font-size: 1.12rem; font-weight: 700; padding: 0.6rem 1.1rem;'
+        ' clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px),'
+        ' calc(100% - 10px) 100%, 0 100%); }'
+        '[data-testid="stAppViewContainer"] .stButton > button:hover {'
+        ' border-color: #ffe93c; color: #ffffff; background-color: #1b1440; }'
+    ),
+}
+
+
+def _fn_choice_style(context):
+    """ゲームシナリオ画面用に、背景と選択肢ボタンの見た目をフォートナイト風にするCSSを差し込む。"""
+    css = _FN_CHOICE_CSS_COMMON + _FN_CHOICE_CSS_BY_CONTEXT.get(
+        context, _FN_CHOICE_CSS_BY_CONTEXT["chat"])
+    st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
+
+
+def _fn_simple_button_style():
+    """結末・「その後」画面の次へ進むボタンを、ゲーム画面風ボタンにする。"""
+    _fn_choice_style("chat")
+
+
+def _fn_choice_bar():
+    """選択肢ボタンの上に、チャット入力欄風バーを表示する（装飾）。"""
+    st.markdown(
+        '<div class="fn-choicebar"><span>💬 タロウへの返事を入力…</span>'
+        '<span class="fn-send">送信</span></div>',
+        unsafe_allow_html=True,
+    )
 
 
 # ============================================================
@@ -7812,30 +8883,100 @@ def _after_head(when):
 
 
 def _game_after_frame(lines):
-    """「その後」用のゲーム画面風フレーム（チャットログのみ）。"""
+    """「その後」用のフォートナイト風フレーム（ロビー枠＋チャットのみ）。"""
     log_html = "".join(lines)
-    st.markdown(
-        '<div class="game-frame">'
-        '<div class="game-status"><span>🗺️ はじまりの町</span>'
-        '<span>Lv.12 そら　HP<span class="game-hp"><span></span></span>82/100</span>'
-        '<span>🪙 1,240　👥 3人　⚙️</span></div>'
-        f'<div class="game-log">{log_html}</div></div>',
-        unsafe_allow_html=True,
+    st.markdown(_fn_frame("after", log_html), unsafe_allow_html=True)
+
+
+# ---------- v8: シナリオ1（写真）「その後」用のInstagram風画面 ----------
+def ig_dm_thread_screen(clock, title, sub, head_avatar, messages, time_divider=None):
+    """「その後」用：InstagramのDMスレッド画面。
+
+    messages は (アバター絵文字, 送信者名またはNone, 本文, 時刻) のリスト。
+    送信者名がある場合（グループ）は、吹き出しの上に名前を小さく表示する。
+    末尾には既読表示を付ける。
+    """
+    rows = []
+    if time_divider:
+        rows.append(f'<div class="ig-time-divider">{_html.escape(time_divider)}</div>')
+    for avatar, name, text, time in messages:
+        if name:
+            rows.append(f'<div class="ig-dm-sender">{_html.escape(name)}</div>')
+        rows.append(
+            f'<div class="ig-msg-row"><span class="ig-ava">{avatar}</span>'
+            f'<div class="ig-msg">{_html.escape(text)}</div>'
+            f'<span class="ig-msg-time">{time}</span></div>'
+        )
+    rows.append('<div class="ig-read">既読</div>')
+    html = (
+        '<div class="ig-phone">'
+        + _ig_status_bar(clock)
+        + '<div class="ig-dm-head"><span class="ig-back">‹</span>'
+        + f'<div class="ig-avatar sm plain"><span>{head_avatar}</span></div>'
+        + f'<div><div class="ig-username">{_html.escape(title)}</div>'
+        + f'<div class="ig-sub">{_html.escape(sub)}</div></div>'
+        + '<span class="ig-dm-head-icons">' + _IG_SVG_PHONE + _IG_SVG_VIDEO + '</span></div>'
+        + '<div class="ig-dm-body">' + "".join(rows) + "</div>"
+        + '<div class="ig-dm-input"><span>メッセージ…</span>'
+        + '<span class="ig-input-icons">' + _IG_SVG_MIC + _IG_SVG_IMAGE + _IG_SVG_SMILE + '</span></div>'
+        + "</div>"
     )
+    st.markdown(html, unsafe_allow_html=True)
+
+
+def ig_repost_screen(clock):
+    """「その後」用：知らないアカウントが、消したはずの写真を転載している投稿画面。"""
+    html = (
+        '<div class="ig-phone">'
+        + _ig_status_bar(clock)
+        + '<div class="ig-topbar"><span class="ig-logo">Instagram</span>'
+        + '<span class="ig-top-icons">' + _IG_SVG_PLUS + _IG_SVG_HEART
+        + _IG_SVG_SEND + '</span></div>'
+        + '<div class="ig-profile"><div class="ig-avatar plain"><span>👤</span></div>'
+        + '<div><div class="ig-username">だれかのアカウント</div>'
+        + '<div class="ig-sub">公開アカウント</div></div>'
+        + '<div class="ig-dots">•••</div></div>'
+        + '<div class="ig-photo">' + _ig_station_photo_html() + "</div>"
+        + '<div class="ig-actions">' + _IG_SVG_HEART + _IG_SVG_COMMENT + _IG_SVG_SEND
+        + '<span class="ig-spacer"></span>' + _IG_SVG_BOOKMARK + "</div>"
+        + '<div class="ig-likes">いいね！18件</div>'
+        + '<div class="ig-caption"><b>だれかのアカウント</b> '
+        + '（あなたが消したはずの写真が、そのまま載っています）</div>'
+        + '<div class="ig-caption" style="color:#8a8a8a">コメント6件を見る</div>'
+        + '<div class="ig-posttime">19:47</div>'
+        + _ig_bottom_nav()
+        + "</div>"
+    )
+    st.markdown(html, unsafe_allow_html=True)
+
+
+def ig_follow_request_screen(clock):
+    """「その後」用：知らないアカウントからのフォローリクエスト画面（承認／削除は装飾）。"""
+    html = (
+        '<div class="ig-phone">'
+        + _ig_status_bar(clock)
+        + '<div class="ig-back-head"><span class="ig-back">‹</span>'
+        + '<span>フォローリクエスト</span></div>'
+        + '<div class="ig-follow-row"><span class="ig-ava big">👤</span>'
+        + '<div><div class="ig-username">知らないアカウント</div>'
+        + '<div class="ig-sub">あなたをフォローしたいようです</div></div>'
+        + '<span class="ig-follow-btns"><span class="ig-btn-approve">承認</span>'
+        + '<span class="ig-btn-delete">削除</span></span></div>'
+        + "</div>"
+    )
+    st.markdown(html, unsafe_allow_html=True)
 
 
 # ---------- シナリオ1（写真）：罠エンドの「その後」 ----------
 def _photo_trap_after_0():  # その日の夜
-    app_header("スナップ広場", "20:12", "#2b6cb0")
+    _ig_simple_button_style()
     story_box(
         "家に帰って、家の人に全部話しました。\n\n"
         "投稿は消しました。アカウントも、消すことにしました。\n\n"
         "…でも、その前に、こんなものが届いていました。"
     )
     notify_bar("知らないアカウントが、あなたの写真を投稿しています")
-    post_card("📷 だれかのアカウント", "19:47 ・ 公開",
-              "（あなたが消したはずの写真が、そのまま載っています）",
-              foot="♡ 18　💬 6")
+    ig_repost_screen("20:12")
     story_box("消したはずの写真は、もう誰かの手に渡っていました。")
 
 
@@ -7843,12 +8984,18 @@ def _photo_trap_after_1():  # 次の日（学校）
     story_box(
         "次の日、学校。昼休みになると、友だちが心配そうに声をかけてきました。"
     )
-    chat_bubble("assistant", "ゆい", "🌸", "12:20",
-                "ねえ、あの写真…他のクラスの子も見てたよ。"
-                "「大原駅の近くの子」って言われてた")
-    chat_bubble("assistant", "りく", "⚽", "12:24",
-                "知らない人が、駅の近くで待ってたら会えるかも、とか言ってたらしい。"
-                "気をつけてね")
+    ig_dm_thread_screen(
+        "12:26", "ゆい・りく", "グループ ・ 3人", "🌸",
+        [
+            ("🌸", "ゆい",
+             "ねえ、あの写真…他のクラスの子も見てたよ。"
+             "「大原駅の近くの子」って言われてた", "12:20"),
+            ("⚽", "りく",
+             "知らない人が、駅の近くで待ってたら会えるかも、とか言ってたらしい。"
+             "気をつけてね", "12:24"),
+        ],
+        time_divider="今日",
+    )
     story_box("自分ではもう消した写真のことが、学校の中でも知られていました。")
 
 
@@ -7859,30 +9006,38 @@ def _photo_trap_after_2():  # 数日後（帰り道）
         "振り返ると、知らない人が、スマホを見ながら歩いていました。\n\n"
         "気のせいかもしれません。でも、家に着くまで、心臓がドキドキしていました。"
     )
-    chat_bubble("assistant", "家の人", "🏠", "16:58",
-                "しばらくは、帰りは迎えに行くね。何かあったら、すぐ電話して")
+    ig_dm_thread_screen(
+        "16:58", "家の人", "家族", "🏠",
+        [("🏠", None,
+          "しばらくは、帰りは迎えに行くね。何かあったら、すぐ電話して", "16:58")],
+        time_divider="今日",
+    )
 
 
 def _photo_trap_after_3():  # 1週間後
-    app_header("スナップ広場", "1週間後", "#2b6cb0")
     story_box(
         "1週間たちました。\n\n"
         "あの写真は今も、知らないアカウントに残ったままです。"
         "「消してください」と伝えても、返事はありません。\n\n"
         "新しいアカウントを作っても、「あの写真の子」と見られる感じは、消えませんでした。"
     )
-    chat_bubble("assistant", "ゆい", "🌸", "18:10",
-                "ごめんね…わたしが撮った写真で、こんなことになって")
+    ig_dm_thread_screen(
+        "18:10", "ゆい", "yui_chan", "🌸",
+        [("🌸", None,
+          "ごめんね…わたしが撮った写真で、こんなことになって", "18:10")],
+        time_divider="今日",
+    )
 
 
 # ---------- シナリオ1（写真）：間一髪エンドの「その後」（短縮版） ----------
 def _photo_caution_after_0():  # その日の夜
-    app_header("スナップ広場", "20:05", "#2b6cb0")
+    _ig_simple_button_style()
     story_box(
         "ブロックして、家の人に相談しました。\n\n"
         "…でも、その夜。別の知らないアカウントから、フォローリクエストが届きました。"
     )
     notify_bar("知らないアカウントから、フォローリクエストが届いています")
+    ig_follow_request_screen("20:05")
     story_box(
         "「大原駅の近くの子」ということまでは、もうバレてしまっています。\n\n"
         "家の人と相談して、知らない人からのリクエストは、全部断ることにしました。"
@@ -7901,13 +9056,17 @@ def _photo_caution_after_1():  # 数日後
 
 # ---------- シナリオ2（鍵垢）：罠エンド（拡散ルート）の「その後」 ----------
 def _locked_trap_after_0():  # 数日後（教室）
+    _x_simple_button_style()
     story_box(
         "数日後。学校に行くと、教室の空気がいつもと違いました。\n\n"
         "楽しそうに話していた友だちが、あなたが近づくと、ぱっと話をやめました。"
     )
-    chat_bubble("assistant", "ゆい", "🌸", "12:18",
-                "ねえ…あの投稿のこと、まだ他のクラスの子が話してたよ。"
-                "もう消えた話だと思ってたのに…")
+    x_dm_screen(
+        "12:18", "ゆい", "yui_chan", "🌸",
+        [("other", "ねえ…あの投稿のこと、まだ他のクラスの子が話してたよ。"
+          "もう消えた話だと思ってたのに…")],
+        time_divider="今日",
+    )
 
 
 def _locked_trap_after_1():  # 1週間後（書かれた本人との関係）
@@ -7921,9 +9080,12 @@ def _locked_trap_after_1():  # 1週間後（書かれた本人との関係）
 
 def _locked_trap_after_2():  # 2週間後（スクショの再浮上）
     notify_bar("別のグループのチャットに、あのスクショが出てきました")
-    chat_bubble("assistant", "みく", "💬", "17:40",
-                "ねえ…他のグループで、あのスクショの話が出てるって。"
-                "「これ、前に回ってたやつだ」って言われてるみたい")
+    x_dm_screen(
+        "17:40", "みく", "miku_chan", "💬",
+        [("other", "ねえ…他のグループで、あのスクショの話が出てるって。"
+          "「これ、前に回ってたやつだ」って言われてるみたい")],
+        time_divider="今日",
+    )
     story_box(
         "もう消えたと思っていたのに、また出てきました。\n\n"
         "一度出てしまったスクショは、誰のスマホの中で眠っているか、分かりません。"
@@ -7931,9 +9093,13 @@ def _locked_trap_after_2():  # 2週間後（スクショの再浮上）
 
 
 def _locked_trap_after_3():  # 1か月後
-    post_card("📷 まとめアカウント @matome_ch", "1か月後 ・ 公開",
-              "【話題】鍵アカの愚痴スクショ、出回ってるらしい",
-              foot="♡ 128　🔁 210")
+    inner = _x_post_html(
+        "📷", "まとめアカウント", "matome_ch", "1か月後",
+        "【話題】鍵アカの愚痴スクショ、出回ってるらしい",
+        replies="96", reposts="210", likes="128", views="9.8万",
+        rt_on=True, attach=_x_shot_html(),
+    )
+    x_home_screen("12:00", inner, tabs=False)
     story_box(
         "1か月たっても、まとめアカウントの投稿は残ったままです。\n\n"
         "検索すると、今でも出てきます。\n\n"
@@ -7943,6 +9109,7 @@ def _locked_trap_after_3():  # 1か月後
 
 # ---------- シナリオ2（鍵垢）：罠エンド（謝罪ルート）の「その後」 ----------
 def _locked_light_after_0():  # 数日後
+    _x_simple_button_style()
     story_box(
         "数日たちました。\n\n"
         "友だちは「もういいよ」と言ってくれたけれど、"
@@ -7952,9 +9119,12 @@ def _locked_light_after_0():  # 数日後
 
 
 def _locked_light_after_1():  # 1週間後
-    chat_bubble("assistant", "ゆい", "🌸", "17:32",
-                "ねえ…他のグループで、あのスクショの話をしてる子がいたって。"
-                "すぐ消えたみたいだけど、まだ持ってる人がいるのかも")
+    x_dm_screen(
+        "17:32", "ゆい", "yui_chan", "🌸",
+        [("other", "ねえ…他のグループで、あのスクショの話をしてる子がいたって。"
+          "すぐ消えたみたいだけど、まだ持ってる人がいるのかも")],
+        time_divider="今日",
+    )
     story_box(
         "広がりは止まったはずでした。\n\n"
         "でも、スクショのコピーまでは、止められていませんでした。"
@@ -7972,10 +9142,11 @@ def _locked_light_after_2():  # 2週間後
 
 # ---------- シナリオ3（ゲーム）：罠エンドの「その後」 ----------
 def _game_trap_after_0():  # その日の夜
+    _fn_simple_button_style()
     _game_after_frame([
-        _gl_sys("タロウ からダイレクトメッセージが届きました"),
-        _gl_other("タロウ🎮", "19:42", "なんで逃げるの？ぼくは、ただ会いたかっただけだよ"),
-        _gl_other("タロウ🎮", "19:43", "明日も、あの川沿いの道を通るんでしょ？"),
+        _fn_sys("タロウ からダイレクトメッセージが届きました"),
+        _fn_other("タロウ🎮", "19:42", "なんで逃げるの？ぼくは、ただ会いたかっただけだよ"),
+        _fn_other("タロウ🎮", "19:43", "明日も、あの川沿いの道を通るんでしょ？"),
     ])
     story_box(
         "その日の夜。家に帰って、家の人に全部話しました。\n\n"
@@ -7985,6 +9156,7 @@ def _game_trap_after_0():  # その日の夜
 
 
 def _game_trap_after_1():  # 次の日
+    _fn_simple_button_style()
     story_box(
         "次の日。学校に行くとき、川沿いの道を避けて、遠回りするようになりました。\n\n"
         "クラスの友だちがゲームの話をしていると、それだけでドキッとしてしまいます。"
@@ -7994,9 +9166,10 @@ def _game_trap_after_1():  # 次の日
 
 
 def _game_trap_after_2():  # 数日後（ログイン画面）
+    _fn_simple_button_style()
     _game_after_frame([
-        _gl_sys("ゲームトークに接続しました"),
-        _gl_sys("タロウ はブロック中です"),
+        _fn_sys("ゲームトークに接続しました"),
+        _fn_sys("タロウ はブロック中です"),
     ])
     story_box(
         "数日後。ゲームのログイン画面を開きました。\n\n"
@@ -8007,6 +9180,7 @@ def _game_trap_after_2():  # 数日後（ログイン画面）
 
 
 def _game_trap_after_3():  # 1週間後
+    _fn_simple_button_style()
     story_box(
         "1週間たちました。\n\n"
         "新しいアカウントを作って、ゲームは再開しました。\n\n"
@@ -8017,9 +9191,10 @@ def _game_trap_after_3():  # 1週間後
 
 # ---------- シナリオ3（ゲーム）：間一髪エンドの「その後」（短縮版） ----------
 def _game_caution_after_0():  # 数日後
+    _fn_simple_button_style()
     _game_after_frame([
-        _gl_other("タロウ🎮", "16:15", "ねえ、あと1つだけ教えてよ。ね？"),
-        _gl_other("タロウ🎮", "16:16", "だめ？そっか…"),
+        _fn_other("タロウ🎮", "16:15", "ねえ、あと1つだけ教えてよ。ね？"),
+        _fn_other("タロウ🎮", "16:16", "だめ？そっか…"),
     ])
     story_box(
         "数日たちました。\n\n"
@@ -8191,8 +9366,7 @@ elif ss.screen == "ending":
     sc = SCENARIOS[ss.scenario]
     st.title(sc["title"])
     if ss.scenario == "game":
-        game_bubbles(include_current=False)
-        st.write("")
+        render_game_ending()
     elif ss.scenario == "photo":
         render_photo_ending()
     elif ss.scenario == "locked" and ss.ending_node in ("end_trap", "end_trap_light"):
