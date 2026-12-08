@@ -243,6 +243,13 @@
   .ig-choice:active { filter: brightness(0.95); }
   [data-choice] { -webkit-tap-highlight-color: transparent; }
   .ig-tapped { opacity: 0.45 !important; pointer-events: none !important; }
+  .ig-back {
+    display: block; margin: 0.15rem auto 0.8rem; background: none; border: none;
+    color: #0095f6; font-size: 0.95rem; font-weight: 600; cursor: pointer;
+    padding: 0.45rem 0.9rem; -webkit-tap-highlight-color: transparent;
+  }
+  .ig-back:active { opacity: 0.6; }
+  .ig-story .ig-back { color: #7dd3fc; }
 
   /* DM一覧：未読行そのものがタップ対象 */
   .ig-dm-row.tappable { cursor: pointer; border-radius: 12px; animation: igpulse 1.6s ease-in-out infinite; }
@@ -446,6 +453,10 @@ function commentRows(comments) {
       '<span class="tm">' + esc(c[3]) + '</span></span></div>';
   }).join("");
 }
+function backHTML(spec) {
+  if (!spec.can_back) { return ""; }
+  return '<button type="button" class="ig-back" data-back="1">← 前の場面に戻る</button>';
+}
 function choicesHTML(spec) {
   if (spec.screen.type === "dm_list") { return ""; }  // DM行そのものがタップ対象
   var items = spec.choices.map(function (c) {
@@ -453,7 +464,8 @@ function choicesHTML(spec) {
       esc(c.label) + '</button>';
   }).join("");
   return '<div class="ig-choices ' + esc(spec.context) + '">' +
-    '<div class="ig-choices-label">どうする？</div>' + items + '</div>';
+    '<div class="ig-choices-label">どうする？</div>' + items + '</div>' +
+    backHTML(spec);
 }
 
 /* ---------- 画面タイプ別の組み立て ---------- */
@@ -505,6 +517,7 @@ function dmListHTML(spec) {
     '<div class="prev">新しいメッセージが届いています ・ 16:40</div></div>' +
     '<span class="ig-unread-dot"></span></div>' +
     '<div class="ig-dm-hint">▲ メッセージをタップしてね</div>' +
+    backHTML(spec) +
     bottomNav();
 }
 
@@ -582,20 +595,31 @@ document.getElementById("root").addEventListener("click", function (ev) {
   if (tapped || !currentSpec) { return; }
   var el = ev.target;
   while (el && el !== this) {
-    if (el.dataset && el.dataset.choice !== undefined) { break; }
+    if (el.dataset && (el.dataset.choice !== undefined || el.dataset.back !== undefined)) { break; }
     el = el.parentElement;
   }
-  if (!el || el === this || !el.dataset || el.dataset.choice === undefined) { return; }
-  var idx = parseInt(el.dataset.choice, 10);
-  if (isNaN(idx)) { return; }
+  if (!el || el === this || !el.dataset) { return; }
   tapped = true;
-  var nodes = document.querySelectorAll("[data-choice]");
+  var nodes = document.querySelectorAll("[data-choice], [data-back]");
   for (var i = 0; i < nodes.length; i++) { nodes[i].classList.add("ig-tapped"); }
+  var nonce = String(Date.now()) + "-" + String(Math.random()).slice(2);
+  if (el.dataset.back !== undefined) {
+    setComponentValue({
+      node: currentSpec.node,
+      attempt: currentSpec.attempt,
+      back: true,
+      nonce: nonce
+    });
+    return;
+  }
+  if (el.dataset.choice === undefined) { tapped = false; return; }
+  var idx = parseInt(el.dataset.choice, 10);
+  if (isNaN(idx)) { tapped = false; return; }
   setComponentValue({
     node: currentSpec.node,
     attempt: currentSpec.attempt,
     choice_index: idx,
-    nonce: String(Date.now()) + "-" + String(Math.random()).slice(2)
+    nonce: nonce
   });
 });
 
