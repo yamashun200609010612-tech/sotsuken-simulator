@@ -1138,6 +1138,9 @@ st.markdown(
         display: inline-flex; align-items: center; justify-content: center; font-size: 1.0rem;
     }
     .ig-ava.big { width: 50px; height: 50px; font-size: 1.55rem; }
+    /* プロフィール写真アイコン（tabibito88用）：丸枠いっぱいに写真を表示 */
+    .ig-ava { position: relative; overflow: hidden; }
+    .ig-ava img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
     .ig-addcomment { display: flex; gap: 0.55rem; align-items: center; padding: 0.25rem 0.9rem 0.55rem; color: #8a8a8a; font-size: 0.92rem; }
     .ig-posttime { padding: 0.35rem 0.9rem 0.75rem; color: #8a8a8a; font-size: 0.72rem; letter-spacing: 0.02rem; }
     .ig-comment-head {
@@ -7769,12 +7772,46 @@ def _ig_station_photo_html():
     return _ig_station_svg()
 
 
+_IG_STRANGER_AVATAR_CACHE = None
+
+
+def _ig_stranger_avatar_html():
+    """tabibito88（知らない人）のプロフィール写真を base64 埋め込みの <img> で返す。
+
+    いかにも怪しいアイコンに見えないよう、自然な人物写真
+    （components/ig_photo/stranger.jpg）を使う。投稿写真と同じく
+    data URI で埋め込む。読み込めない場合は空文字を返し、
+    呼び出し側は従来の絵文字アイコンのままにする。
+    """
+    global _IG_STRANGER_AVATAR_CACHE
+    if _IG_STRANGER_AVATAR_CACHE is None:
+        try:
+            import base64 as _b64mod
+
+            _path = os.path.join(
+                BASE_DIR, "components", "ig_photo", "stranger.jpg")
+            with open(_path, "rb") as _f:
+                _data = _b64mod.b64encode(_f.read()).decode("ascii")
+            _IG_STRANGER_AVATAR_CACHE = (
+                '<img src="data:image/jpeg;base64,' + _data + '" alt="" />'
+            )
+        except Exception:
+            _IG_STRANGER_AVATAR_CACHE = ""
+    return _IG_STRANGER_AVATAR_CACHE
+
+
 def _ig_comment_rows(comments):
     """コメント行のHTMLを組み立てる。comments は (アバター絵文字, ユーザー名, 本文, 時刻[, 警告フラグ])。"""
     rows = []
     for c in comments:
         avatar, user, text, time = c[0], c[1], c[2], c[3]
         alert = " alert" if len(c) > 4 and c[4] else ""
+        if user == "tabibito88":
+            # 知らない人のアイコンだけは自然なプロフィール写真にする
+            # （写真は .ig-ava の丸枠いっぱいに重なって表示される）
+            _img = _ig_stranger_avatar_html()
+            if _img:
+                avatar = avatar + _img
         rows.append(
             f'<div class="ig-comment{alert}"><span class="ig-ava">{avatar}</span>'
             f'<span><b>{_html.escape(user)}</b> {_html.escape(text)}'
@@ -9356,6 +9393,33 @@ def get_aftermath_scenes():
     return AFTERMATH_SCENES.get(key, [])
 
 
+def _scroll_parent_to_top_once(marker):
+    """画面に入った瞬間だけ、親ページを一番上までスクロールさせる。
+
+    marker（画面名＋シナリオ＋試行回数）が前回と変わったときだけ
+    小さなJSを差し込む。同じ画面での再描画（解説の折りたたみ開閉など）
+    では発火しないので、読み進めている途中で先頭に戻されることはない。
+    """
+    if ss.get("_scrolled_marker") == marker:
+        return
+    ss["_scrolled_marker"] = marker
+    _components.html(
+        "<script>"
+        "(function(){function t(){try{var p=window.parent;"
+        "p.scrollTo(0,0);"
+        "var d=p.document;"
+        "if(d){"
+        "if(d.documentElement)d.documentElement.scrollTop=0;"
+        "if(d.body)d.body.scrollTop=0;"
+        "var m=d.querySelector('section[data-testid=\"stMain\"]');"
+        "if(m)m.scrollTop=0;"
+        "}}catch(e){}}"
+        "t();setTimeout(t,60);setTimeout(t,300);})();"
+        "</script>",
+        height=0,
+    )
+
+
 # ============================================================
 # 画面1：ID入力
 # ============================================================
@@ -9535,6 +9599,8 @@ elif ss.screen == "aftermath":
 # 画面5：解説＋リトライ
 # ============================================================
 elif ss.screen == "explain":
+    # 解説画面に入った直後は一番上から表示する（下へ読み進める前提）
+    _scroll_parent_to_top_once(("explain", ss.scenario, ss.attempt))
     sc = SCENARIOS[ss.scenario]
     st.title("解説")
     st.info("これは「油断に気づく」ための練習です。罠にかかったとしても、"
