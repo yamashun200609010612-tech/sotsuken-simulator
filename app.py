@@ -8027,6 +8027,115 @@ def render_photo_play(node_id, node):
     _ig_choice_bar(_context)
 
 
+# ---------- v11: 写真シナリオを「Instagramの中で進める」カスタムコンポーネント ----------
+# 従来描画は「地の文（story_box）＋Instagram風画面の貼り付け＋外側のStreamlit
+# ボタン」で、Instagramの画面が貼ってあるだけに見えた。そこでプレイ中は、
+# 物語も選択もスマホ枠の中で完結させる専用コンポーネント
+# （components/ig_photo/）に画面仕様と選択肢を渡し、タップされた選択肢の
+# インデックスだけを返してもらう。ログ記録と分岐は従来の choose() /
+# append_log の経路をそのまま使う（選択肢ラベル・stage・結末ラベルは不変）。
+# USE_IG_PHOTO_COMPONENT を False にすると従来描画（render_photo_play）に
+# 戻る。コンポーネントを宣言できない場合も自動で従来描画にフォールバックする。
+import streamlit.components.v1 as _components
+
+USE_IG_PHOTO_COMPONENT = True
+
+try:
+    _IG_PHOTO_COMPONENT = _components.declare_component(
+        "ig_photo",
+        path=os.path.join(BASE_DIR, "components", "ig_photo"),
+    )
+except Exception:
+    _IG_PHOTO_COMPONENT = None
+
+
+def _ig_photo_screen_spec(node_id, node):
+    """写真シナリオの現在ノードを、IGコンポーネント用の画面仕様（辞書）に変換する。
+
+    表示内容（本文・コメント・いいね数など）は従来の render_photo_play と
+    揃えてある。コンポーネント側はこの仕様をスマホ枠の中だけで描画する。
+    """
+    caption = "今日はゆいと駅前でいっぱい遊んだ！たのしかった〜✨"
+    if node_id == "start":
+        screen = {"type": "composer", "caption": caption}
+        context = "post"
+    elif node_id == "posted":
+        screen = {
+            "type": "post", "caption": caption, "likes": 12, "post_time": "17:05",
+            "notify": "あなたの投稿に、いいねとコメントがつきました",
+            "comments": [
+                ["🌸", "yui_chan", "いい写真！楽しそう〜✨　今度わたしも連れてって！", "17:20"],
+                ["⚽", "riku_55", "駅前の広場だね！広くていいよね。ぼくも前に行ったことあるよ", "17:23"],
+            ],
+        }
+        context = "comment"
+    elif node_id == "friends":
+        screen = {
+            "type": "post", "caption": caption, "likes": 21, "post_time": "17:05",
+            "notify": "いいねが増えています（♡ 12 → 21）",
+            "comments": [
+                ["🌷", "sakura_saku", "写真うまい！何で撮ったの？", "17:25"],
+                ["🌸", "yui_chan", "わたしが撮ったんだよ〜📷　ほめてほめて！", "17:26"],
+            ],
+        }
+        context = "comment"
+    elif node_id == "stranger":
+        screen = {
+            "type": "post", "caption": caption, "likes": 26, "post_time": "17:05",
+            "comments": [
+                ["🌸", "yui_chan", "いい写真！楽しそう〜✨", "17:20"],
+                ["🌷", "sakura_saku", "写真うまい！", "17:25"],
+                ["🕶️", "tabibito88", "すごいいい写真！この駅前、どこにあるの？", "17:32", 1],
+            ],
+        }
+        context = "comment"
+    elif node_id == "after_vague":
+        screen = {"type": "dm_list"}
+        context = "dm"
+    else:
+        # after_reply / after_quiet：現実の場面はストーリー風の全画面で見せる
+        screen = {"type": "scene"}
+        context = "scene"
+    return {
+        "node": node_id,
+        "attempt": ss.attempt,
+        "stage": node.get("stage", ""),
+        "text": node.get("text", ""),
+        "clock": PHOTO_CLOCKS.get(node_id, "3日後 16:40"),
+        "context": context,
+        "screen": screen,
+        "choices": [
+            {"index": i, "label": c["label"]}
+            for i, c in enumerate(node.get("choices", []))
+        ],
+    }
+
+
+def render_photo_play_component(node_id, node):
+    """写真シナリオのプレイ画面をIGコンポーネントで描画する。
+
+    描画できたら True を返す（選択もコンポーネント内で処理される）。
+    使えない場合は False を返し、呼び出し側が従来描画にフォールバックする。
+    """
+    if not USE_IG_PHOTO_COMPONENT or _IG_PHOTO_COMPONENT is None:
+        return False
+    spec = _ig_photo_screen_spec(node_id, node)
+    value = _IG_PHOTO_COMPONENT(
+        spec=spec, key=f"ig_photo_{ss.attempt}_{node_id}", default=None)
+    if isinstance(value, dict) and value.get("node") == node_id \
+            and value.get("attempt") == ss.attempt:
+        # 同じタップが再レンダリングで二重にログ記録されないよう、
+        # タップごとの nonce で一度だけ処理する
+        nonce = value.get("nonce")
+        done_nonces = ss.setdefault("ig_nonces", [])
+        idx = value.get("choice_index")
+        if nonce and nonce not in done_nonces \
+                and isinstance(idx, int) and 0 <= idx < len(node["choices"]):
+            done_nonces.append(nonce)
+            choose(node["choices"][idx])  # ログ記録・分岐は従来どおり（内部で再描画）
+    return True
+
+
 def render_photo_ending():
     _ig_simple_button_style()
     if ss.ending_node == "end_trap":
@@ -9346,18 +9455,24 @@ elif ss.screen == "play":
     st.title(sc["title"])
     st.caption(f"ID：{ss.user_id}　／　{ss.attempt}回目の挑戦"
                + ("（初回）" if ss.attempt == 1 else ""))
+    _component_handled = False
     if ss.scenario == "photo":
-        render_photo_play(ss.node, node)
+        # 写真シナリオは、物語も選択もスマホ枠の中で完結させる専用
+        # コンポーネントで描画する（使えない場合は従来描画に戻す）
+        _component_handled = render_photo_play_component(ss.node, node)
+        if not _component_handled:
+            render_photo_play(ss.node, node)
     elif ss.scenario == "locked":
         render_locked_play(ss.node, node)
     elif ss.scenario == "game":
         render_game_play(node)
     else:
         story_box(node["text"])
-    st.write("")
-    for i, choice in enumerate(node["choices"]):
-        if st.button(choice["label"], key=f"ch_{ss.node}_{i}", use_container_width=True):
-            choose(choice)
+    if not _component_handled:
+        st.write("")
+        for i, choice in enumerate(node["choices"]):
+            if st.button(choice["label"], key=f"ch_{ss.node}_{i}", use_container_width=True):
+                choose(choice)
 
 # ============================================================
 # 画面4：結末
