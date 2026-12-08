@@ -969,6 +969,56 @@ st.markdown(
     }
     .summary-card .sc-title { font-size: 1.35rem; font-weight: 700; margin-bottom: 0.4rem; }
     .summary-card .sc-item { font-size: 1.22rem; line-height: 1.7; margin: 0.25rem 0; }
+    /* ---- v13: 解説（物語スタイル）の場面見出しと注釈吹き出し ---- */
+    .exp-scene-head {
+        border-radius: 12px; padding: 0.6rem 1rem; margin: 1.1rem 0 0.5rem 0;
+        background-color: rgba(217, 119, 6, 0.14); border: 2px solid #d97706;
+        font-size: 1.28rem; font-weight: 700; line-height: 1.55;
+    }
+    .exp-scene-head .exp-star {
+        display: inline-block; background-color: #d97706; color: #fff;
+        border-radius: 999px; padding: 0.05rem 0.7rem; margin-right: 0.5rem;
+        font-size: 1.05rem; font-weight: 700;
+    }
+    .exp-scene-head .exp-chosen {
+        display: block; font-size: 1.08rem; font-weight: 600; opacity: 0.85;
+        margin-top: 0.15rem;
+    }
+    .exp-note {
+        position: relative; border-radius: 14px; padding: 0.7rem 1.05rem;
+        margin: 0.45rem 0 0.45rem 1.1rem; font-size: 1.16rem; line-height: 1.7;
+        border: 2px solid rgba(127, 127, 127, 0.45);
+        background-color: rgba(127, 127, 127, 0.07);
+    }
+    .exp-note::before {
+        content: ""; position: absolute; top: -11px; left: 1.6rem;
+        border-left: 9px solid transparent; border-right: 9px solid transparent;
+        border-bottom: 11px solid rgba(127, 127, 127, 0.45);
+    }
+    .exp-note .exp-note-label { font-weight: 700; font-size: 1.08rem; margin-bottom: 0.15rem; }
+    .exp-note.danger { border-color: #dc2626; background-color: rgba(220, 38, 38, 0.07); }
+    .exp-note.danger::before { border-bottom-color: #dc2626; }
+    .exp-note.danger .exp-note-label { color: #dc2626; }
+    .exp-note.better { border-color: #128a5c; background-color: rgba(18, 138, 92, 0.07); }
+    .exp-note.better::before { border-bottom-color: #128a5c; }
+    .exp-note.better .exp-note-label { color: #128a5c; }
+    .exp-note.ig.danger { border-color: #e1306c; background-color: rgba(225, 48, 108, 0.06); }
+    .exp-note.ig.danger::before { border-bottom-color: #e1306c; }
+    .exp-note.ig.danger .exp-note-label { color: #e1306c; }
+    .exp-note.x.danger { border-color: #1d9bf0; background-color: rgba(29, 155, 240, 0.07); }
+    .exp-note.x.danger::before { border-bottom-color: #1d9bf0; }
+    .exp-note.x.danger .exp-note-label { color: #1d9bf0; }
+    .exp-note.fn {
+        background-color: rgba(13, 10, 34, 0.94); color: #eaf6ff;
+        border-color: #37c8f5; border-radius: 6px;
+    }
+    .exp-note.fn::before { border-bottom-color: #37c8f5; }
+    .exp-note.fn.danger { border-color: #ffe93c; background-color: rgba(13, 10, 34, 0.94); }
+    .exp-note.fn.danger::before { border-bottom-color: #ffe93c; }
+    .exp-note.fn.danger .exp-note-label { color: #ffe93c; }
+    .exp-note.fn.better { border-color: #4ade80; background-color: rgba(13, 10, 34, 0.94); }
+    .exp-note.fn.better::before { border-bottom-color: #4ade80; }
+    .exp-note.fn.better .exp-note-label { color: #4ade80; }
     /* ---- v4: ゲーム画面風チャット ---- */
     .game-frame {
         background-color: #0d1526; border: 3px solid #26355a; border-radius: 14px;
@@ -1608,6 +1658,199 @@ def render_photo_combo():
         f'<div class="combo-result">{result}</div>',
         unsafe_allow_html=True,
     )
+
+
+# ============================================================
+# v13：解説画面を「物語として追体験する」見せ方にする
+# ------------------------------------------------------------
+# 従来の解説は、文章（分かれ目カード＋「本当の世界だったら」の地の文）が
+# 中心で、文字の壁になっていた。内容（物語・分かれ目の what／better／alt、
+# real_world、要点）自体は変えず、見せ方だけを変える：
+#   ・分かれ目は、その場面を各シナリオ自身のUI（Instagram風／X風／
+#     フォートナイト風チャット）で再現し、短い注釈吹き出しを添える
+#   ・「本当の世界だったら」は、各シナリオの画面の中で、吹き出しの
+#     連なりとして読める形にする
+# EXPLAIN_STORY_STYLE を False にすると、従来の文章版の解説に戻る
+# （先生から指摘があった場合の切り戻し用。文章版のコードは残してある）。
+# ============================================================
+EXPLAIN_STORY_STYLE = True
+
+
+def _exp_scene_head(tp, chosen_label):
+    """分かれ目の見出し（★ ここが分かれ目＋場面名＋自分の選択）。"""
+    st.markdown(
+        '<div class="exp-scene-head"><span class="exp-star">★ ここが分かれ目</span>'
+        f'{_html.escape(tp["title"])}'
+        f'<span class="exp-chosen">あなたは「{_html.escape(chosen_label)}」を選びました</span>'
+        "</div>",
+        unsafe_allow_html=True,
+    )
+
+
+def _exp_note(kind, label, text):
+    """場面に添える短い注釈吹き出し（何が危なかったか／どうすればよかったか）。"""
+    cls = {"photo": "ig", "locked": "x", "game": "fn"}[ss.scenario]
+    icon = "⚠️" if kind == "danger" else "✅"
+    st.markdown(
+        f'<div class="exp-note {cls} {kind}">'
+        f'<div class="exp-note-label">{icon} {label}</div>'
+        f"<div>{_html.escape(text)}</div></div>",
+        unsafe_allow_html=True,
+    )
+
+
+def _exp_tp_notes(tp):
+    """分かれ目データ（what／better／alt）を注釈吹き出し＋折りたたみで添える。"""
+    _exp_note("danger", "何が危なかったか", tp["what"])
+    if tp.get("better"):
+        _exp_note("better", "どうすればよかったか", tp["better"])
+    if tp.get("alt"):
+        with st.expander("👀 別の選び方をしていたら…"):
+            st.write(tp["alt"])
+
+
+def _explain_photo_scene(tp):
+    """写真シナリオの分かれ目場面を、Instagramの投稿画面で再現する。"""
+    caption = "今日はゆいと駅前でいっぱい遊んだ！たのしかった〜✨"
+    if any(label in tp["labels"] for label in
+           ("そのまま投稿する", "顔にスタンプをつけて投稿する")):
+        # 投稿した場面：投稿が公開され、友だちのコメントがついた画面
+        ig_post_screen(
+            PHOTO_CLOCKS.get("posted", "17:20"), caption,
+            likes=12, post_time="17:05",
+            comments=[
+                ("🌸", "yui_chan", "いい写真！楽しそう〜✨　今度わたしも連れてって！", "17:20"),
+                ("⚽", "riku_55", "駅前の広場だね！広くていいよね。ぼくも前に行ったことあるよ", "17:23"),
+            ],
+        )
+    else:
+        # 知らない人のコメントに答えた場面：知らない人のコメントを強調した画面
+        ig_post_screen(
+            PHOTO_CLOCKS.get("stranger", "17:32"), caption,
+            likes=26, post_time="17:05",
+            comments=[
+                ("🌸", "yui_chan", "いい写真！楽しそう〜✨", "17:20"),
+                ("🌷", "sakura_saku", "写真うまい！", "17:25"),
+                ("🕶️", "tabibito88", "すごいいい写真！この駅前、どこにあるの？", "17:32", True),
+            ],
+        )
+
+
+def _explain_locked_scene(tp):
+    """鍵垢シナリオの分かれ目場面を、Xの画面で再現する。"""
+    if "イライラを、そのまま書く" in tp["labels"]:
+        # イライラを書いた場面：自分のポストとフォロワーの返信スレッド
+        inner = _x_post_html(
+            "🙂", "そらの裏アカ", "sora_ura", "22:14",
+            "〇〇のやつ、ほんとにむかつく。もう知らない…💢",
+            replies="3", reposts="0", likes="3", locked=True, big=True,
+            detail_time="22:14 · フォロワーのみ",
+        )
+        inner += _x_post_html("🌸", "ゆい", "yui_chan", "22:16",
+                              "それはひどいね…大丈夫？")
+        inner += _x_post_html("💬", "みく", "miku_chan", "22:18",
+                              "何があったか、今度聞くね")
+        inner += _x_post_html("⚽", "りく", "riku_55", "22:21",
+                              "えっ、何があったの？大丈夫？")
+        x_detail_screen(LOCKED_CLOCKS.get("written", "22:16"), "ポスト", None, inner)
+    else:
+        # 流出が分かった後の場面：翌朝、みくからのDMでスクショ流出を知る
+        clock = LOCKED_CLOCKS.get("morning", "翌日 07:48")
+        inner = _x_post_html(
+            "🙂", "そらの裏アカ", "sora_ura", "22:14",
+            "〇〇のやつ、ほんとにむかつく。もう知らない…💢",
+            replies="4", reposts="0", likes="3", locked=True,
+        )
+        x_home_screen(clock, inner, tabs=False, fab=False)
+        x_dm_screen(
+            clock, "みく", "miku_chan", "💬",
+            [("other", "ねえ…これ、あなたの投稿じゃない？スクショが、他のクラスの子の"
+              "ところにも回ってるみたい💦")],
+            attachment=_x_shot_html(
+                "（あなたの鍵アカ投稿のスクショ。鍵マークのついた画面が、"
+                "そのまま写っています）"),
+            time_divider="今日 07:48",
+        )
+
+
+def _game_tp_entries():
+    """ゲームシナリオで実際に通った分かれ目を (ノードID, ノード, 選択肢, tp) で返す。
+
+    tp の中身（title／what／better／alt）の作り方は applied_turning_points と同じ。
+    """
+    entries = []
+    nodes = SCENARIOS["game"]["nodes"]
+    by_stage = {n.get("stage"): nid for nid, n in nodes.items() if n.get("stage")}
+    for stage, label in ss.history:
+        n, c = find_choice("game", stage, label)
+        if c is not None and c.get("info"):
+            tp = {
+                "title": f"{n.get('topic', '個人情報')}を答えた場面",
+                "what": (
+                    f"「{c.get('info_item', '個人情報')}」を答えました。"
+                    "その場では小さな情報でも、集まると組み合わさってしまいます。"
+                ),
+                "better": n.get("better", ""),
+                "alt": n.get("alt", ""),
+            }
+            entries.append((by_stage.get(stage), n, c, tp))
+    return entries
+
+
+def _explain_game_scene(node_id, node, choice):
+    """ゲームシナリオの分かれ目場面を、パーティーチャットで再現する。"""
+    lines = [
+        _fn_other("タロウ🎮", node.get("time", ""), node.get("ask", "")),
+        _fn_me(node.get("time", ""), choice.get("reply", choice["label"])),
+        _fn_sys("⚠ ここが分かれ目でした"),
+    ]
+    st.markdown(_fn_frame("match", "".join(lines), node_id),
+                unsafe_allow_html=True)
+
+
+def render_explain_turning_points_story(tps):
+    """分かれ目だった場面を、各シナリオの画面で再現しながら振り返る（v13）。"""
+    if not tps:
+        st.write("今回の道では、大きな分かれ目はありませんでした。"
+                 "その慎重さが、あなたを守りました。")
+        return
+    if ss.scenario == "photo":
+        st.image(PHOTO_ZOOM_IMG,
+                 caption="写真の背景を拡大すると…駅名看板の文字がはっきり読めてしまいます",
+                 use_container_width=True)
+    if ss.scenario == "game":
+        for node_id, node, choice, tp in _game_tp_entries():
+            _exp_scene_head(tp, choice["label"])
+            _explain_game_scene(node_id, node, choice)
+            _exp_tp_notes(tp)
+        return
+    hist_labels = [label for _, label in ss.history]
+    for tp in tps:
+        chosen = next((label for label in tp["labels"] if label in hist_labels),
+                      tp["labels"][0])
+        _exp_scene_head(tp, chosen)
+        if ss.scenario == "photo":
+            _explain_photo_scene(tp)
+        else:
+            _explain_locked_scene(tp)
+        _exp_tp_notes(tp)
+
+
+def render_explain_real_world_story(sc):
+    """「本当の世界だったら」を、各シナリオの画面の中で吹き出しの連なりで見せる（v13）。
+
+    文章（real_world）自体は変えず、段落ごとに吹き出しへ分けて表示するだけ。
+    """
+    paras = [p for p in sc["real_world"].split("\n\n") if p.strip()]
+    if ss.scenario == "photo":
+        ig_dm_screen("解説", "本当の世界だったら", "ふりかえり", "📖",
+                     [("other", p) for p in paras])
+    elif ss.scenario == "locked":
+        x_dm_screen("解説", "本当の世界だったら", "furikaeri", "📖",
+                    [("other", p) for p in paras])
+    else:
+        lines = [_fn_other("📖 ナレーション", "", p) for p in paras]
+        st.markdown(_fn_frame("after", "".join(lines)), unsafe_allow_html=True)
 
 
 # ============================================================
@@ -9393,6 +9636,67 @@ def get_aftermath_scenes():
     return AFTERMATH_SCENES.get(key, [])
 
 
+# ---------- v12: プレイ画面の全画面化（プレイ中だけ差し込むCSS） ----------
+# プレイ中は「スマホ枠の中の小さな画面」ではなく、ブラウザの表示領域
+# いっぱいに広げて、本物のアプリを全画面で触っている感覚にする。
+# このCSSはプレイ画面の描画時にだけ差し込むので、ID入力・シナリオ選択・
+# 結末・「その後」・解説・先生用集計のレイアウトには影響しない。
+# セレクタはメイン領域（stMain）配下に限定し、サイドバーには効かせない。
+_PLAY_FULLSCREEN_CSS_COMMON = (
+    # Streamlit標準のヘッダー／ツールバー／デコレーションを隠す
+    'header[data-testid="stHeader"] { display: none !important; }'
+    '[data-testid="stToolbar"] { display: none !important; }'
+    '[data-testid="stDecoration"] { display: none !important; }'
+    # メイン領域の最大幅と余白を無くし、表示領域いっぱいに広げる
+    '[data-testid="stMain"] .block-container, '
+    '[data-testid="stMainBlockContainer"] {'
+    ' max-width: 100% !important; padding: 0 !important; }'
+)
+_PLAY_FULLSCREEN_CSS_BY_KIND = {
+    # 写真シナリオ（IGコンポーネント）：iframe自体を画面全体に固定表示する。
+    # プレイ中はタイトル・ID表示も隠れる（物語は枠の中で完結する）。
+    "photo_component": (
+        'iframe[data-testid="stCustomComponentV1"] {'
+        ' position: fixed !important; inset: 0 !important;'
+        ' width: 100% !important; height: 100vh !important; height: 100dvh !important;'
+        ' border: none !important; background-color: #ffffff; z-index: 1000000; }'
+    ),
+    # 写真シナリオ（従来描画フォールバック）：Instagram風フレームを全幅にする
+    "photo": (
+        '[data-testid="stMain"] .ig-phone {'
+        ' max-width: none !important; margin: 0 !important; border: none !important;'
+        ' border-radius: 0 !important; box-shadow: none !important; }'
+        '[data-testid="stMain"] .ig-choicebar, '
+        '[data-testid="stMain"] .ig-sharebar { max-width: none !important; }'
+        '[data-testid="stAppViewContainer"] [data-testid="stMain"] .stButton {'
+        ' max-width: none !important; }'
+    ),
+    # 鍵垢シナリオ：X風フレームを全幅にする（場面によってフレームが
+    # 縦に複数並ぶため、高さは自然なままにする）
+    "locked": (
+        '[data-testid="stMain"] .x-phone {'
+        ' max-width: none !important; margin: 0 !important; border: none !important;'
+        ' border-radius: 0 !important; box-shadow: none !important; }'
+        '[data-testid="stMain"] .x-composebar, '
+        '[data-testid="stMain"] .x-choicebar { max-width: none !important; }'
+        '[data-testid="stAppViewContainer"] [data-testid="stMain"] .stButton {'
+        ' max-width: none !important; }'
+    ),
+    # ゲームシナリオ：フォートナイト風フレームを全幅にし、高さも画面を活かす
+    "game": (
+        '[data-testid="stMain"] .fn-frame {'
+        ' margin: 0 !important; border: none !important; border-radius: 0 !important;'
+        ' box-shadow: none !important; min-height: 68dvh; }'
+    ),
+}
+
+
+def _play_fullscreen_css(kind):
+    """プレイ画面専用の全画面化CSSを差し込む（プレイ中のみ有効）。"""
+    css = _PLAY_FULLSCREEN_CSS_COMMON + _PLAY_FULLSCREEN_CSS_BY_KIND.get(kind, "")
+    st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
+
+
 def _scroll_parent_to_top_once(marker):
     """画面に入った瞬間だけ、親ページを一番上までスクロールさせる。
 
@@ -9516,21 +9820,36 @@ elif ss.screen == "select":
 elif ss.screen == "play":
     sc = SCENARIOS[ss.scenario]
     node = sc["nodes"][ss.node]
-    st.title(sc["title"])
-    st.caption(f"ID：{ss.user_id}　／　{ss.attempt}回目の挑戦"
-               + ("（初回）" if ss.attempt == 1 else ""))
     _component_handled = False
     if ss.scenario == "photo":
         # 写真シナリオは、物語も選択もスマホ枠の中で完結させる専用
-        # コンポーネントで描画する（使えない場合は従来描画に戻す）
-        _component_handled = render_photo_play_component(ss.node, node)
+        # コンポーネントで描画する（使えない場合は従来描画に戻す）。
+        # v12: プレイ中はタイトル・ID表示を出さず、コンポーネントを
+        # ブラウザ画面いっぱいに広げる（全画面化CSSはプレイ中のみ有効）
+        if USE_IG_PHOTO_COMPONENT and _IG_PHOTO_COMPONENT is not None:
+            _play_fullscreen_css("photo_component")
+            _component_handled = render_photo_play_component(ss.node, node)
         if not _component_handled:
+            _play_fullscreen_css("photo")
             render_photo_play(ss.node, node)
     elif ss.scenario == "locked":
+        st.title(sc["title"])
+        st.caption(f"ID：{ss.user_id}　／　{ss.attempt}回目の挑戦"
+                   + ("（初回）" if ss.attempt == 1 else ""))
+        # v12: X風フレームをメイン領域いっぱいに広げる（プレイ中のみ）
+        _play_fullscreen_css("locked")
         render_locked_play(ss.node, node)
     elif ss.scenario == "game":
+        st.title(sc["title"])
+        st.caption(f"ID：{ss.user_id}　／　{ss.attempt}回目の挑戦"
+                   + ("（初回）" if ss.attempt == 1 else ""))
+        # v12: フォートナイト風フレームをメイン領域いっぱいに広げる（プレイ中のみ）
+        _play_fullscreen_css("game")
         render_game_play(node)
     else:
+        st.title(sc["title"])
+        st.caption(f"ID：{ss.user_id}　／　{ss.attempt}回目の挑戦"
+                   + ("（初回）" if ss.attempt == 1 else ""))
         story_box(node["text"])
     if not _component_handled:
         st.write("")
@@ -9625,7 +9944,10 @@ elif ss.screen == "explain":
     st.write("")
     st.subheader("分かれ目だった場面")
     tps = applied_turning_points()
-    if tps:
+    if EXPLAIN_STORY_STYLE:
+        # v13：場面を各シナリオの画面で再現し、注釈吹き出しで振り返る
+        render_explain_turning_points_story(tps)
+    elif tps:
         if ss.scenario == "photo":
             st.image(PHOTO_ZOOM_IMG,
                      caption="写真の背景を拡大すると…駅名看板の文字がはっきり読めてしまいます",
@@ -9646,7 +9968,11 @@ elif ss.screen == "explain":
 
     # ---- 本当の世界だったら ----
     st.subheader("本当の世界だったら")
-    story_box(sc["real_world"])
+    if EXPLAIN_STORY_STYLE:
+        # v13：各シナリオの画面の中で、吹き出しの連なりとして見せる
+        render_explain_real_world_story(sc)
+    else:
+        story_box(sc["real_world"])
 
     # ---- まとめカード（詳細な解説文は折りたたみに圧縮） ----
     st.write("")
