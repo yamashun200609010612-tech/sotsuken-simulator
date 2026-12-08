@@ -1498,6 +1498,29 @@ st.markdown(
     @media (min-width: 1120px) {
         .x-aside { display: block; flex: 0 0 330px; padding: 0.7rem 1.1rem; position: sticky; top: 0; }
     }
+    /* ---- v15: 解説など狭いコンテナ内でのX Web版レイアウト ----
+       解説画面では表示コンテナが約700pxしかないのに、ビューポート基準の
+       メディアクエリで3カラムが発動し、タイムライン列が押しつぶされて
+       いた。そのため解説側では専用クラス x-web-compact を使い、
+       ビューポート幅によらず「アイコンのみの細いナビ列＋タイムライン列」
+       の2列に固定する（右サイドバーは出さない）。 */
+    .x-web-compact { display: flex; justify-content: center; align-items: flex-start; background-color: #ffffff; }
+    .x-web-compact .x-nav {
+        display: flex; flex-direction: column; flex: 0 0 84px; align-items: center;
+        padding: 0.7rem 0.4rem 1rem; background-color: #ffffff;
+        position: static; height: auto;
+    }
+    .x-web-compact .x-nav-item { padding: 0.6rem; }
+    .x-web-compact .x-nav-item .x-nav-label, .x-web-compact .x-nav-profile .who { display: none; }
+    .x-web-compact .x-nav-postbtn { font-size: 0; width: 50px; height: 50px; border-radius: 50%; padding: 0; }
+    .x-web-compact .x-nav-postbtn::after { content: "＋"; font-size: 1.4rem; line-height: 50px; }
+    .x-web-compact .x-aside { display: none; }
+    .x-web-compact .x-phone {
+        flex: 0 1 600px; max-width: 600px; margin: 0;
+        border: none; border-radius: 0; box-shadow: none;
+        border-left: 1px solid #eff3f4; border-right: 1px solid #eff3f4;
+    }
+    .x-web-compact .x-status, .x-web-compact .x-bottomnav, .x-web-compact .x-fab { display: none; }
     /* ---- v14: Instagram風Web版レイアウト（従来描画フォールバック／解説の再現用） ---- */
     .igw { display: contents; }
     .igw-nav, .igw-aside { display: none; }
@@ -1539,6 +1562,29 @@ st.markdown(
     @media (min-width: 1280px) {
         .igw-aside { display: block; flex: 0 0 320px; padding: 2.0rem 1.1rem; position: sticky; top: 0; }
     }
+    /* ---- v15: 解説など狭いコンテナ内でのInstagram Web版レイアウト ----
+       解説画面では表示コンテナが約700pxしかないのに、ビューポート基準の
+       メディアクエリで3列レイアウトが発動し、フィード列が押しつぶされて
+       いた。そのため解説側では専用クラス igw-compact を使い、ビューポート
+       幅によらず「アイコンのみの細いナビ列＋フィード列」の2列に固定する
+       （右おすすめ列は出さない）。プレイ画面（全幅）の3列表示は従来どおり。 */
+    .igw-compact { display: flex; justify-content: center; align-items: flex-start; background-color: #ffffff; }
+    .igw-compact .igw-nav {
+        display: flex; flex-direction: column; align-items: center;
+        flex: 0 0 72px; padding: 1.2rem 0.3rem 1rem;
+        border-right: 1px solid #dbdbdb; background-color: #ffffff;
+        position: static; height: auto;
+    }
+    .igw-compact .igw-logo { display: none; }
+    .igw-compact .igw-navitem { padding: 0.62rem; gap: 0; }
+    .igw-compact .igw-navitem > span:last-child { display: none; }
+    .igw-compact .igw-aside { display: none; }
+    .igw-compact .ig-phone {
+        flex: 0 1 630px; max-width: 630px; margin: 0;
+        border: none; border-radius: 0; box-shadow: none;
+        border-right: 1px solid #dbdbdb;
+    }
+    .igw-compact .ig-status, .igw-compact .ig-bottomnav { display: none; }
     /* ---- v14: ゲーム画面の狭い幅向けコンパクト配置 ---- */
     @media (max-width: 640px) {
         .fn-topbar { padding: 0.45rem 0.6rem; gap: 0.4rem; }
@@ -1894,7 +1940,7 @@ def _explain_photo_scene(tp):
                 ("🌸", "yui_chan", "いい写真！楽しそう〜✨　今度わたしも連れてって！", "17:20"),
                 ("⚽", "riku_55", "駅前の広場だね！広くていいよね。ぼくも前に行ったことあるよ", "17:23"),
             ],
-            web=True,
+            web=True, compact=True,
         )
     else:
         # 知らない人のコメントに答えた場面：知らない人のコメントを強調した画面
@@ -1906,7 +1952,7 @@ def _explain_photo_scene(tp):
                 ("🌷", "sakura_saku", "写真うまい！", "17:25"),
                 ("🕶️", "tabibito88", "すごいいい写真！この駅前、どこにあるの？", "17:32", True),
             ],
-            web=True,
+            web=True, compact=True,
         )
 
 
@@ -1926,7 +1972,7 @@ def _explain_locked_scene(tp):
                               "何があったか、今度聞くね")
         inner += _x_post_html("⚽", "りく", "riku_55", "22:21",
                               "えっ、何があったの？大丈夫？")
-        x_detail_screen(LOCKED_CLOCKS.get("written", "22:16"), "ポスト", None, inner, web=True)
+        x_detail_screen(LOCKED_CLOCKS.get("written", "22:16"), "ポスト", None, inner, web=True, compact=True)
     else:
         # 流出が分かった後の場面：翌朝、みくからのDMでスクショ流出を知る
         clock = LOCKED_CLOCKS.get("morning", "翌日 07:48")
@@ -1935,7 +1981,7 @@ def _explain_locked_scene(tp):
             "〇〇のやつ、ほんとにむかつく。もう知らない…💢",
             replies="4", reposts="0", likes="3", locked=True,
         )
-        x_home_screen(clock, inner, tabs=False, fab=False, web=True)
+        x_home_screen(clock, inner, tabs=False, fab=False, web=True, compact=True)
         x_dm_screen(
             clock, "みく", "miku_chan", "💬",
             [("other", "ねえ…これ、あなたの投稿じゃない？スクショが、他のクラスの子の"
@@ -1944,7 +1990,7 @@ def _explain_locked_scene(tp):
                 "（あなたの鍵アカ投稿のスクショ。鍵マークのついた画面が、"
                 "そのまま写っています）"),
             time_divider="今日 07:48",
-            web=True,
+            web=True, compact=True,
         )
 
 
@@ -2068,10 +2114,10 @@ def render_explain_real_world_story(sc):
     paras = [p for p in sc["real_world"].split("\n\n") if p.strip()]
     if ss.scenario == "photo":
         ig_dm_screen("解説", "本当の世界だったら", "ふりかえり", "📖",
-                     [("other", p) for p in paras], web=True)
+                     [("other", p) for p in paras], web=True, compact=True)
     elif ss.scenario == "locked":
         x_dm_screen("解説", "本当の世界だったら", "furikaeri", "📖",
-                    [("other", p) for p in paras], web=True)
+                    [("other", p) for p in paras], web=True, compact=True)
     else:
         lines = [_fn_other("📖 ナレーション", "", p) for p in paras]
         st.markdown(_fn_frame("after", "".join(lines)), unsafe_allow_html=True)
@@ -8319,17 +8365,22 @@ def _ig_web_aside():
     )
 
 
-def _ig_wrap_web(phone_html):
+def _ig_wrap_web(phone_html, compact=False):
     """スマホ枠をWeb版レイアウト（左ナビ＋中央列＋右おすすめ列）で包む。
 
     狭い幅ではラッパーが display:contents になり、従来のスマホ版の
     見た目のままになる。広い幅でのみWeb版の配置になる（CSS側で切替）。
+
+    compact=True（解説など狭いコンテナ内での再現用）の場合は、ビューポート
+    幅によらず「アイコンのみの細いナビ列＋フィード列」の2列に固定する
+    専用クラスを付ける（コンテナが狭いのに3列が発動して潰れるのを防ぐ）。
     """
-    return '<div class="igw">' + _ig_web_nav() + phone_html + _ig_web_aside() + "</div>"
+    cls = "igw igw-compact" if compact else "igw"
+    return f'<div class="{cls}">' + _ig_web_nav() + phone_html + _ig_web_aside() + "</div>"
 
 
 def ig_post_screen(clock, caption, likes=None, comments=(), draft=False, post_time="17:05",
-                   web=False):
+                   web=False, compact=False):
     """Instagramの投稿画面風に、写真・キャプション・コメントをスマホ枠で表示する。"""
     if draft:
         likes_html = '<div class="ig-draft">下書き ・ まだ投稿していません</div>'
@@ -8363,7 +8414,7 @@ def ig_post_screen(clock, caption, likes=None, comments=(), draft=False, post_ti
         + _ig_bottom_nav()
         + "</div>"
     )
-    st.markdown(_ig_wrap_web(html) if web else html, unsafe_allow_html=True)
+    st.markdown(_ig_wrap_web(html, compact) if web else html, unsafe_allow_html=True)
 
 
 def ig_comments_screen(clock, comments):
@@ -8380,7 +8431,8 @@ def ig_comments_screen(clock, comments):
     st.markdown(html, unsafe_allow_html=True)
 
 
-def ig_dm_screen(clock, name, sub, avatar, messages, time_divider=None, web=False):
+def ig_dm_screen(clock, name, sub, avatar, messages, time_divider=None, web=False,
+                 compact=False):
     """InstagramのDM画面風に、吹き出しでメッセージを表示する。messages は (\"other\"/\"me\", 本文)。"""
     rows = []
     for who, text in messages:
@@ -8408,10 +8460,10 @@ def ig_dm_screen(clock, name, sub, avatar, messages, time_divider=None, web=Fals
         + '<span class="ig-input-icons">' + _IG_SVG_MIC + _IG_SVG_IMAGE + _IG_SVG_SMILE + '</span></div>'
         + "</div>"
     )
-    st.markdown(_ig_wrap_web(html) if web else html, unsafe_allow_html=True)
+    st.markdown(_ig_wrap_web(html, compact) if web else html, unsafe_allow_html=True)
 
 
-def ig_dm_list_screen(clock, web=False):
+def ig_dm_list_screen(clock, web=False, compact=False):
     """InstagramのDM一覧風に、知らないアカウントからの未読メッセージを表示する。"""
     html = (
         '<div class="ig-phone">'
@@ -8426,7 +8478,7 @@ def ig_dm_list_screen(clock, web=False):
         + _ig_bottom_nav()
         + "</div>"
     )
-    st.markdown(_ig_wrap_web(html) if web else html, unsafe_allow_html=True)
+    st.markdown(_ig_wrap_web(html, compact) if web else html, unsafe_allow_html=True)
 
 
 # ---------- v8: 写真シナリオの選択肢をInstagram風にする（表示のみ） ----------
@@ -8961,17 +9013,22 @@ def _x_web_aside():
     )
 
 
-def _x_wrap_web(phone_html):
+def _x_wrap_web(phone_html, compact=False):
     """スマホ枠をWeb版レイアウト（左ナビ＋中央列＋右サイドバー）で包む。
 
     狭い幅ではラッパーが display:contents になり、従来のスマホ版の
     見た目のままになる。広い幅でのみ3カラムになる（CSS側で切替）。
+
+    compact=True（解説など狭いコンテナ内での再現用）の場合は、ビューポート
+    幅によらず「アイコンのみの細いナビ列＋タイムライン列」の2列に固定する
+    専用クラスを付ける（IG版 igw-compact と同じ理由）。
     """
-    return '<div class="x-web">' + _x_web_nav() + phone_html + _x_web_aside() + "</div>"
+    cls = "x-web x-web-compact" if compact else "x-web"
+    return f'<div class="{cls}">' + _x_web_nav() + phone_html + _x_web_aside() + "</div>"
 
 
 def x_home_screen(clock, inner, tabs=True, fab=True, badge_msg=False, badge_bell=None,
-                  web=False):
+                  web=False, compact=False):
     """Xのホーム（タイムライン）画面風に、ポスト群をスマホ枠で表示する。"""
     html = (
         '<div class="x-phone">'
@@ -8983,10 +9040,10 @@ def x_home_screen(clock, inner, tabs=True, fab=True, badge_msg=False, badge_bell
         + _x_bottom_nav(badge_msg=badge_msg, badge_bell=badge_bell)
         + "</div>"
     )
-    st.markdown(_x_wrap_web(html) if web else html, unsafe_allow_html=True)
+    st.markdown(_x_wrap_web(html, compact) if web else html, unsafe_allow_html=True)
 
 
-def x_detail_screen(clock, title, sub, inner, web=False):
+def x_detail_screen(clock, title, sub, inner, web=False, compact=False):
     """Xの詳細画面（ポストのスレッド表示など）風にスマホ枠で表示する。"""
     html = (
         '<div class="x-phone">'
@@ -8996,10 +9053,10 @@ def x_detail_screen(clock, title, sub, inner, web=False):
         + _x_bottom_nav()
         + "</div>"
     )
-    st.markdown(_x_wrap_web(html) if web else html, unsafe_allow_html=True)
+    st.markdown(_x_wrap_web(html, compact) if web else html, unsafe_allow_html=True)
 
 
-def x_profile_screen(clock, web=False):
+def x_profile_screen(clock, web=False, compact=False):
     """鍵付きアカウントのプロフィール画面風にスマホ枠で表示する（場面1用）。"""
     html = (
         '<div class="x-phone">'
@@ -9025,11 +9082,11 @@ def x_profile_screen(clock, web=False):
         + _x_bottom_nav()
         + "</div>"
     )
-    st.markdown(_x_wrap_web(html) if web else html, unsafe_allow_html=True)
+    st.markdown(_x_wrap_web(html, compact) if web else html, unsafe_allow_html=True)
 
 
 def x_dm_screen(clock, name, username, avatar, messages, attachment=None,
-                time_divider=None, web=False):
+                time_divider=None, web=False, compact=False):
     """XのDM画面風に、吹き出しでメッセージを表示する。messages は ("other"/"me", 本文)。"""
     rows = []
     if time_divider:
@@ -9058,10 +9115,10 @@ def x_dm_screen(clock, name, username, avatar, messages, attachment=None,
         + '<span class="ig-input-icons">' + _X_SVG_IMAGE + "</span></div>"
         + "</div>"
     )
-    st.markdown(_x_wrap_web(html) if web else html, unsafe_allow_html=True)
+    st.markdown(_x_wrap_web(html, compact) if web else html, unsafe_allow_html=True)
 
 
-def x_dm_list_screen(clock, rows_data, web=False):
+def x_dm_list_screen(clock, rows_data, web=False, compact=False):
     """Xのメッセージ一覧風に、複数人からのメッセージを表示する。
 
     rows_data は (アバター絵文字, 名前, ユーザー名, プレビュー, 時刻, 未読フラグ)。
@@ -9087,7 +9144,7 @@ def x_dm_list_screen(clock, rows_data, web=False):
         + _x_bottom_nav(badge_msg=True)
         + "</div>"
     )
-    st.markdown(_x_wrap_web(html) if web else html, unsafe_allow_html=True)
+    st.markdown(_x_wrap_web(html, compact) if web else html, unsafe_allow_html=True)
 
 
 # ---------- v9: 鍵垢シナリオの選択肢をX風にする（表示のみ） ----------
@@ -10134,6 +10191,52 @@ def _scroll_parent_to_top_once(marker):
     )
 
 
+def _fit_photo_iframe_to_sidebar():
+    """写真シナリオのプレイ中、コンポーネントiframeの表示位置を調整する。
+
+    全画面化CSSでiframeを画面全体に固定表示しているが、開いたサイドバー
+    （z-indexでiframeより手前）があると、iframe左端のInstagram Web版
+    ナビ列（245px）がサイドバー（約336px）の裏に隠れて見えなくなって
+    いた。そのため、サイドバーが開いている間だけiframeをサイドバーの
+    右端から始まるようずらし、ナビ列が見える状態にする。サイドバーの
+    開閉やリサイズには、親ページ側に残したタイマーで追従する。
+    狭い画面（スマホ）ではサイドバーは一時的な重なり表示なのでずらさない。
+    """
+    _components.html(
+        "<script>"
+        "(function(){"
+        "var p=window.parent;if(!p)return;"
+        "var d=p.document;"
+        "function fit(){"
+        "try{"
+        "var ifr=d.querySelector('iframe[data-testid=\"stCustomComponentV1\"]');"
+        "if(!ifr)return;"
+        "var off=0;"
+        "if(p.innerWidth>=768){"
+        "var sb=d.querySelector('[data-testid=\"stSidebar\"]');"
+        "if(sb){"
+        "var r=sb.getBoundingClientRect();"
+        "if(r.width>0&&r.right>0&&r.width<p.innerWidth*0.5){"
+        "off=Math.round(r.right);"
+        "}"
+        "}"
+        "}"
+        "ifr.style.setProperty('left',off+'px','important');"
+        "ifr.style.setProperty('width','calc(100% - '+off+'px)','important');"
+        "}catch(e){}"
+        "}"
+        "fit();"
+        "try{"
+        "if(p.__museIgFitTimer)p.clearInterval(p.__museIgFitTimer);"
+        "p.__museIgFitTimer=p.setInterval(fit,400);"
+        "p.addEventListener('resize',fit);"
+        "}catch(e){}"
+        "})();"
+        "</script>",
+        height=0,
+    )
+
+
 # ============================================================
 # 画面1：ID入力
 # ============================================================
@@ -10238,6 +10341,7 @@ elif ss.screen == "play":
         # ブラウザ画面いっぱいに広げる（全画面化CSSはプレイ中のみ有効）
         if USE_IG_PHOTO_COMPONENT and _IG_PHOTO_COMPONENT is not None:
             _play_fullscreen_css("photo_component")
+            _fit_photo_iframe_to_sidebar()
             _component_handled = render_photo_play_component(ss.node, node)
         if not _component_handled:
             _play_fullscreen_css("photo")
