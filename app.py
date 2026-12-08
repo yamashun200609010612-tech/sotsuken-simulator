@@ -1402,6 +1402,178 @@ st.markdown(
         display: flex; justify-content: space-between; align-items: center;
         font-family: -apple-system, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
     }
+    /* ---- v14: 滑らかなアニメーション（短く、操作をブロックしない） ---- */
+    @keyframes simFadeIn { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes simRiseIn {
+        from { opacity: 0; transform: translateY(10px); }
+        to { opacity: 1; transform: none; }
+    }
+    @keyframes simPop {
+        0% { transform: scale(1); }
+        40% { transform: scale(1.3); }
+        100% { transform: scale(1); }
+    }
+    @keyframes fnTypingBlink { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
+    /* 場面の切り替わりは、枠全体がふわっと現れる */
+    .ig-phone, .x-phone, .fn-frame { animation: simFadeIn 0.25s ease both; }
+    /* コメント・ポスト・DMは下からふわっと現れる */
+    .ig-comment, .ig-msg-row, .x-post, .x-msg-row, .x-dm-list-row {
+        animation: simRiseIn 0.3s ease both;
+    }
+    /* ゲーム：新しい発言だけが現れる（ログ全体は毎回動かさない） */
+    .fn-msg.new { animation: simRiseIn 0.3s ease both; }
+    .fn-stamp { animation: simPop 0.3s ease both; }
+    /* 「入力中…」は静かに明滅させ、メッセージ出現につなげる */
+    .fn-typing { animation: fnTypingBlink 1.1s ease-in-out infinite; }
+    /* いいね・リポスト済みアイコンの小さなポップ */
+    .x-act.on-like .x-icon, .x-act.on-rt .x-icon { animation: simPop 0.35s ease both; }
+    @media (prefers-reduced-motion: reduce) {
+        .ig-phone, .x-phone, .fn-frame, .ig-comment, .ig-msg-row,
+        .x-post, .x-msg-row, .x-dm-list-row, .fn-msg.new, .fn-stamp,
+        .fn-typing, .x-act.on-like .x-icon, .x-act.on-rt .x-icon {
+            animation: none !important;
+        }
+    }
+    /* ---- v14: X風Web版レイアウト（広い幅のときだけ3カラムにする） ---- */
+    /* 狭い幅ではラッパーは display:contents で、従来のスマホ版のまま */
+    .x-web { display: contents; }
+    .x-nav, .x-aside { display: none; }
+    .x-nav-item {
+        display: flex; align-items: center; gap: 1.0rem;
+        padding: 0.6rem 0.8rem; border-radius: 999px; font-size: 1.12rem; color: #0f1419;
+    }
+    .x-nav-item.active { font-weight: 800; }
+    .x-nav-logo { font-size: 1.8rem; font-weight: 900; padding: 0.3rem 0.8rem 0.7rem; }
+    .x-nav-postbtn {
+        margin-top: 0.7rem; background-color: #1d9bf0; color: #ffffff; text-align: center;
+        font-weight: 800; font-size: 1.05rem; border-radius: 999px; padding: 0.75rem 0;
+        box-shadow: 0 4px 14px rgba(29, 155, 240, 0.4);
+    }
+    .x-nav-profile { margin-top: auto; display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem 0.8rem; }
+    .x-nav-profile .who { line-height: 1.3; }
+    .x-nav-profile .who .nm { font-weight: 800; font-size: 0.95rem; }
+    .x-nav-profile .who .hd { color: #536471; font-size: 0.85rem; }
+    .x-aside-search {
+        background-color: #eff3f4; border-radius: 999px; padding: 0.6rem 1.1rem;
+        color: #536471; font-size: 0.95rem; margin-bottom: 0.9rem;
+        display: flex; align-items: center; gap: 0.5rem;
+    }
+    .x-aside-box { background-color: #f7f9f9; border-radius: 16px; padding: 0.8rem 1.0rem; margin-bottom: 0.9rem; }
+    .x-aside-title { font-weight: 800; font-size: 1.12rem; margin-bottom: 0.55rem; }
+    .x-aside-trend { padding: 0.4rem 0; }
+    .x-aside-trend .cat { color: #536471; font-size: 0.8rem; }
+    .x-aside-trend .kw { font-weight: 800; font-size: 0.97rem; }
+    .x-aside-trend .cnt { color: #536471; font-size: 0.8rem; }
+    .x-aside-user { display: flex; align-items: center; gap: 0.6rem; padding: 0.4rem 0; }
+    .x-aside-user .who { line-height: 1.3; }
+    .x-aside-user .who .nm { font-weight: 800; font-size: 0.93rem; }
+    .x-aside-user .who .hd { color: #536471; font-size: 0.85rem; }
+    .x-aside-followbtn {
+        margin-left: auto; background-color: #0f1419; color: #ffffff; font-weight: 800;
+        font-size: 0.83rem; border-radius: 999px; padding: 0.34rem 0.9rem; flex: 0 0 auto;
+    }
+    .x-aside-foot { color: #536471; font-size: 0.75rem; line-height: 1.7; padding: 0 0.4rem; }
+    @media (min-width: 1000px) {
+        .x-web { display: flex; justify-content: center; align-items: flex-start; background-color: #ffffff; }
+        .x-nav {
+            display: flex; flex-direction: column; flex: 0 0 250px;
+            padding: 0.7rem 0.9rem 1rem; position: sticky; top: 0; height: 100dvh;
+        }
+        .x-web .x-phone {
+            flex: 0 1 600px; max-width: 600px; margin: 0;
+            border: none; border-radius: 0; box-shadow: none;
+            border-left: 1px solid #eff3f4; border-right: 1px solid #eff3f4;
+        }
+        /* Web版には無いスマホ用部品は隠す */
+        .x-web .x-status, .x-web .x-bottomnav, .x-web .x-fab { display: none; }
+    }
+    @media (min-width: 1000px) and (max-width: 1279px) {
+        /* 中間の幅ではナビをアイコンだけの細い列にする（実物と同じ段階変化） */
+        .x-nav { flex-basis: 84px; align-items: center; padding: 0.7rem 0.4rem 1rem; }
+        .x-nav-item { padding: 0.6rem; }
+        .x-nav-item .x-nav-label, .x-nav-profile .who { display: none; }
+        .x-nav-postbtn { font-size: 0; width: 50px; height: 50px; border-radius: 50%; padding: 0; }
+        .x-nav-postbtn::after { content: "＋"; font-size: 1.4rem; line-height: 50px; }
+    }
+    @media (min-width: 1120px) {
+        .x-aside { display: block; flex: 0 0 330px; padding: 0.7rem 1.1rem; position: sticky; top: 0; }
+    }
+    /* ---- v14: Instagram風Web版レイアウト（従来描画フォールバック／解説の再現用） ---- */
+    .igw { display: contents; }
+    .igw-nav, .igw-aside { display: none; }
+    .igw-logo {
+        font-family: "Segoe Script", "Brush Script MT", cursive;
+        font-size: 1.5rem; font-weight: 700; padding: 0.4rem 0.7rem 1.1rem;
+    }
+    .igw-navitem {
+        display: flex; align-items: center; gap: 0.9rem;
+        padding: 0.62rem 0.7rem; border-radius: 9px; font-size: 1.0rem; color: #111111;
+    }
+    .igw-navitem.active { font-weight: 800; }
+    .igw-profile { display: flex; align-items: center; gap: 0.7rem; padding: 0.2rem 0.2rem 1.0rem; }
+    .igw-sug-head {
+        display: flex; justify-content: space-between; align-items: center;
+        color: #8a8a8a; font-weight: 700; font-size: 0.9rem; margin-bottom: 0.5rem;
+    }
+    .igw-sug-head span:last-child { color: #111111; font-size: 0.8rem; }
+    .igw-sug { display: flex; align-items: center; gap: 0.65rem; padding: 0.32rem 0; }
+    .igw-sug .who { line-height: 1.3; }
+    .igw-sug .who b { font-size: 0.92rem; }
+    .igw-sug .who div { font-size: 0.8rem; color: #8a8a8a; }
+    .igw-sug .follow { margin-left: auto; color: #0095f6; font-size: 0.82rem; font-weight: 700; flex: 0 0 auto; }
+    .igw-foot { margin-top: 1.4rem; font-size: 0.72rem; color: #c7c7c7; line-height: 1.7; }
+    @media (min-width: 1024px) {
+        .igw { display: flex; justify-content: center; align-items: flex-start; background-color: #ffffff; }
+        .igw-nav {
+            display: flex; flex-direction: column; flex: 0 0 245px;
+            border-right: 1px solid #dbdbdb; padding: 1.5rem 0.75rem 1rem;
+            position: sticky; top: 0; height: 100dvh; background-color: #ffffff;
+        }
+        .igw .ig-phone {
+            flex: 0 1 630px; max-width: 630px; margin: 0;
+            border: none; border-radius: 0; box-shadow: none;
+            border-left: 1px solid #dbdbdb; border-right: 1px solid #dbdbdb;
+        }
+        .igw .ig-status, .igw .ig-bottomnav { display: none; }
+    }
+    @media (min-width: 1280px) {
+        .igw-aside { display: block; flex: 0 0 320px; padding: 2.0rem 1.1rem; position: sticky; top: 0; }
+    }
+    /* ---- v14: ゲーム画面の狭い幅向けコンパクト配置 ---- */
+    @media (max-width: 640px) {
+        .fn-topbar { padding: 0.45rem 0.6rem; gap: 0.4rem; }
+        .fn-player { font-size: 0.98rem; gap: 0.4rem; }
+        .fn-ava { width: 1.9rem; height: 1.9rem; font-size: 1.05rem; }
+        .fn-chip { font-size: 0.82rem; padding: 0.1rem 0.45rem; }
+        .fn-party { padding: 0.5rem 0.6rem 0.05rem; gap: 0.4rem; }
+        .fn-member { flex: 1 1 7.2rem; padding: 0.35rem 0.5rem; }
+        .fn-member .fn-mname { font-size: 0.92rem; }
+        .fn-playrow { padding: 0.45rem 0.6rem 0.15rem; }
+        .fn-playbtn { font-size: 1.08rem; padding: 0.4rem 0; }
+        .fn-modebar { padding: 0.5rem 0.6rem 0; gap: 0.4rem; }
+        .fn-mode { font-size: 0.9rem; }
+        .fn-chat { margin: 0.5rem 0.6rem 0.6rem; padding: 0.55rem 0.6rem 0.6rem; }
+        .fn-msg .fn-bub { max-width: 92%; font-size: 0.99rem; padding: 0.36rem 0.6rem; }
+        .fn-input { margin: 0 0.6rem 0.6rem; padding: 0.42rem 0.6rem; font-size: 0.92rem; }
+        .fn-transition { font-size: 1.05rem; padding: 0.7rem 0.8rem; }
+    }
+    /* ---- v14: 解説の冒頭で後から明かす「実は…」の導入 ---- */
+    .exp-intro {
+        border: 2px solid #d9d9d9; border-radius: 14px; background-color: #fffdf5;
+        padding: 0.9rem 1.05rem; margin: 0.4rem 0 0.6rem;
+        font-size: 1.02rem; line-height: 1.65;
+    }
+    .exp-intro-head { font-weight: 800; font-size: 1.2rem; margin-bottom: 0.35rem; }
+    .exp-intro-did { margin-top: 0.55rem; font-weight: 700; }
+    .exp-intro-item { margin-left: 0.4rem; }
+    .exp-intro-foot { margin-top: 0.55rem; color: #555555; }
+    .exp-intro.ig { border-color: #e1306c; background-color: rgba(225, 48, 108, 0.05); }
+    .exp-intro.x { border-color: #1d9bf0; background-color: rgba(29, 155, 240, 0.05); }
+    .exp-intro.fn {
+        background-color: rgba(13, 10, 34, 0.94); color: #eaf6ff;
+        border-color: #37c8f5; border-radius: 6px;
+    }
+    .exp-intro.fn .exp-intro-foot { color: #9be7ff; }
     </style>
     """,
     unsafe_allow_html=True,
@@ -1722,6 +1894,7 @@ def _explain_photo_scene(tp):
                 ("🌸", "yui_chan", "いい写真！楽しそう〜✨　今度わたしも連れてって！", "17:20"),
                 ("⚽", "riku_55", "駅前の広場だね！広くていいよね。ぼくも前に行ったことあるよ", "17:23"),
             ],
+            web=True,
         )
     else:
         # 知らない人のコメントに答えた場面：知らない人のコメントを強調した画面
@@ -1733,6 +1906,7 @@ def _explain_photo_scene(tp):
                 ("🌷", "sakura_saku", "写真うまい！", "17:25"),
                 ("🕶️", "tabibito88", "すごいいい写真！この駅前、どこにあるの？", "17:32", True),
             ],
+            web=True,
         )
 
 
@@ -1752,7 +1926,7 @@ def _explain_locked_scene(tp):
                               "何があったか、今度聞くね")
         inner += _x_post_html("⚽", "りく", "riku_55", "22:21",
                               "えっ、何があったの？大丈夫？")
-        x_detail_screen(LOCKED_CLOCKS.get("written", "22:16"), "ポスト", None, inner)
+        x_detail_screen(LOCKED_CLOCKS.get("written", "22:16"), "ポスト", None, inner, web=True)
     else:
         # 流出が分かった後の場面：翌朝、みくからのDMでスクショ流出を知る
         clock = LOCKED_CLOCKS.get("morning", "翌日 07:48")
@@ -1761,7 +1935,7 @@ def _explain_locked_scene(tp):
             "〇〇のやつ、ほんとにむかつく。もう知らない…💢",
             replies="4", reposts="0", likes="3", locked=True,
         )
-        x_home_screen(clock, inner, tabs=False, fab=False)
+        x_home_screen(clock, inner, tabs=False, fab=False, web=True)
         x_dm_screen(
             clock, "みく", "miku_chan", "💬",
             [("other", "ねえ…これ、あなたの投稿じゃない？スクショが、他のクラスの子の"
@@ -1770,6 +1944,7 @@ def _explain_locked_scene(tp):
                 "（あなたの鍵アカ投稿のスクショ。鍵マークのついた画面が、"
                 "そのまま写っています）"),
             time_divider="今日 07:48",
+            web=True,
         )
 
 
@@ -1808,6 +1983,55 @@ def _explain_game_scene(node_id, node, choice):
                 unsafe_allow_html=True)
 
 
+def _explain_intro(tps):
+    """解説の冒頭で、結果を後から明かす「実は…」の導入（v14）。
+
+    結末画面では判定を出さない代わりに、ここで初めて、自分がしていた
+    危ない行動と、その結果どうなっていたかを告白する形で伝える。
+    表示だけの変更で、outcome 判定・危険度・ログには一切触れない。
+    """
+    cls = {"photo": "ig", "locked": "x", "game": "fn"}[ss.scenario]
+    did = []
+    if ss.scenario == "game":
+        did = [f"タロウに「{item.split('（')[0]}」を答えたこと"
+               for item in ss.info_items]
+    else:
+        hist_labels = [label for _, label in ss.history]
+        for tp in tps:
+            chosen = next((label for label in tp["labels"] if label in hist_labels),
+                          tp["labels"][0])
+            did.append(f"「{tp['title']}」で『{chosen}』を選んだこと")
+    if ss.outcome == "trap":
+        head = "実は…あなたは、罠にかかっていました"
+        body = ("物語の中で起きたことは、偶然ではありません。"
+                "あなたの選んだ行動が、そのまま結果につながったのです。")
+    elif ss.outcome == "caution":
+        head = "実は…間一髪でした"
+        body = ("大きな被害にはなりませんでしたが、あと少しで、"
+                "取り返しのつかないことになるところでした。")
+    elif did:
+        head = "実は…危ない場面がありました"
+        body = ("途中の分かれ目には危ない場面がありましたが、"
+                "あなたは上手に避けることができました。")
+    else:
+        head = "実は…今回の道は、最後まで安全でした"
+        body = "危ない行動をせずに進めました。その慎重さが、あなたを守りました。"
+    did_html = ""
+    if did:
+        items = "".join(
+            f'<div class="exp-intro-item">・{_html.escape(d)}</div>' for d in did)
+        did_html = f'<div class="exp-intro-did">あなたがしていたこと：</div>{items}'
+    st.markdown(
+        f'<div class="exp-intro {cls}">'
+        f'<div class="exp-intro-head">{head}</div>'
+        f"<div>{body}</div>"
+        f"{did_html}"
+        '<div class="exp-intro-foot">どうしてそうなったのか、'
+        "このあと一緒に振り返りましょう。</div></div>",
+        unsafe_allow_html=True,
+    )
+
+
 def render_explain_turning_points_story(tps):
     """分かれ目だった場面を、各シナリオの画面で再現しながら振り返る（v13）。"""
     if not tps:
@@ -1844,10 +2068,10 @@ def render_explain_real_world_story(sc):
     paras = [p for p in sc["real_world"].split("\n\n") if p.strip()]
     if ss.scenario == "photo":
         ig_dm_screen("解説", "本当の世界だったら", "ふりかえり", "📖",
-                     [("other", p) for p in paras])
+                     [("other", p) for p in paras], web=True)
     elif ss.scenario == "locked":
         x_dm_screen("解説", "本当の世界だったら", "furikaeri", "📖",
-                    [("other", p) for p in paras])
+                    [("other", p) for p in paras], web=True)
     else:
         lines = [_fn_other("📖 ナレーション", "", p) for p in paras]
         st.markdown(_fn_frame("after", "".join(lines)), unsafe_allow_html=True)
@@ -8063,7 +8287,49 @@ def _ig_comment_rows(comments):
     return "".join(rows)
 
 
-def ig_post_screen(clock, caption, likes=None, comments=(), draft=False, post_time="17:05"):
+def _ig_web_nav():
+    """Instagram Web版の左ナビ列（広い幅でのみCSSで表示される装飾）。"""
+    return (
+        '<div class="igw-nav">'
+        '<div class="igw-logo">Instagram</div>'
+        '<div class="igw-navitem active">' + _IG_SVG_HOME + "<span>ホーム</span></div>"
+        '<div class="igw-navitem">' + _IG_SVG_SEARCH + "<span>検索</span></div>"
+        '<div class="igw-navitem">' + _IG_SVG_REELS + "<span>リール</span></div>"
+        '<div class="igw-navitem">' + _IG_SVG_SEND + "<span>メッセージ</span></div>"
+        '<div class="igw-navitem">' + _IG_SVG_HEART + "<span>お知らせ</span></div>"
+        '<div class="igw-navitem">' + _IG_SVG_PLUS + "<span>作成</span></div>"
+        '<div class="igw-navitem"><span class="ig-ava">🙂</span><span>プロフィール</span></div>'
+        "</div>"
+    )
+
+
+def _ig_web_aside():
+    """Instagram Web版の右おすすめ列（広い幅でのみ表示される装飾）。"""
+    return (
+        '<div class="igw-aside">'
+        '<div class="igw-profile"><span class="ig-ava big">🙂</span>'
+        '<div class="who"><b>sora_photo</b><div style="color:#8a8a8a;font-size:0.85rem">そら</div></div>'
+        '<span class="follow" style="margin-left:auto;color:#0095f6;font-size:0.82rem;font-weight:700">切り替える</span></div>'
+        '<div class="igw-sug-head"><span>おすすめ</span><span>すべて見る</span></div>'
+        '<div class="igw-sug"><span class="ig-ava">🌸</span><div class="who"><b>yui_chan</b><div>フォロワー：riku_55</div></div><span class="follow">フォローする</span></div>'
+        '<div class="igw-sug"><span class="ig-ava">🌷</span><div class="who"><b>sakura_saku</b><div>フォロワー：yui_chan</div></div><span class="follow">フォローする</span></div>'
+        '<div class="igw-sug"><span class="ig-ava">⚽</span><div class="who"><b>riku_55</b><div>おすすめ</div></div><span class="follow">フォローする</span></div>'
+        '<div class="igw-foot">この画面は練習用の再現です<br>実際のInstagramではありません</div>'
+        "</div>"
+    )
+
+
+def _ig_wrap_web(phone_html):
+    """スマホ枠をWeb版レイアウト（左ナビ＋中央列＋右おすすめ列）で包む。
+
+    狭い幅ではラッパーが display:contents になり、従来のスマホ版の
+    見た目のままになる。広い幅でのみWeb版の配置になる（CSS側で切替）。
+    """
+    return '<div class="igw">' + _ig_web_nav() + phone_html + _ig_web_aside() + "</div>"
+
+
+def ig_post_screen(clock, caption, likes=None, comments=(), draft=False, post_time="17:05",
+                   web=False):
     """Instagramの投稿画面風に、写真・キャプション・コメントをスマホ枠で表示する。"""
     if draft:
         likes_html = '<div class="ig-draft">下書き ・ まだ投稿していません</div>'
@@ -8097,7 +8363,7 @@ def ig_post_screen(clock, caption, likes=None, comments=(), draft=False, post_ti
         + _ig_bottom_nav()
         + "</div>"
     )
-    st.markdown(html, unsafe_allow_html=True)
+    st.markdown(_ig_wrap_web(html) if web else html, unsafe_allow_html=True)
 
 
 def ig_comments_screen(clock, comments):
@@ -8114,7 +8380,7 @@ def ig_comments_screen(clock, comments):
     st.markdown(html, unsafe_allow_html=True)
 
 
-def ig_dm_screen(clock, name, sub, avatar, messages, time_divider=None):
+def ig_dm_screen(clock, name, sub, avatar, messages, time_divider=None, web=False):
     """InstagramのDM画面風に、吹き出しでメッセージを表示する。messages は (\"other\"/\"me\", 本文)。"""
     rows = []
     for who, text in messages:
@@ -8142,10 +8408,10 @@ def ig_dm_screen(clock, name, sub, avatar, messages, time_divider=None):
         + '<span class="ig-input-icons">' + _IG_SVG_MIC + _IG_SVG_IMAGE + _IG_SVG_SMILE + '</span></div>'
         + "</div>"
     )
-    st.markdown(html, unsafe_allow_html=True)
+    st.markdown(_ig_wrap_web(html) if web else html, unsafe_allow_html=True)
 
 
-def ig_dm_list_screen(clock):
+def ig_dm_list_screen(clock, web=False):
     """InstagramのDM一覧風に、知らないアカウントからの未読メッセージを表示する。"""
     html = (
         '<div class="ig-phone">'
@@ -8160,7 +8426,7 @@ def ig_dm_list_screen(clock):
         + _ig_bottom_nav()
         + "</div>"
     )
-    st.markdown(html, unsafe_allow_html=True)
+    st.markdown(_ig_wrap_web(html) if web else html, unsafe_allow_html=True)
 
 
 # ---------- v8: 写真シナリオの選択肢をInstagram風にする（表示のみ） ----------
@@ -8180,7 +8446,11 @@ _IG_CHOICE_CSS_COMMON = (
     '[data-testid="stAppViewContainer"] .stButton { max-width: 400px; margin: 0.4rem auto; }'
     '[data-testid="stAppViewContainer"] .stButton > button {'
     ' font-size: 1.08rem; font-weight: 600; padding: 0.62rem 1.1rem;'
-    ' white-space: normal; height: auto; text-align: left; line-height: 1.5; }'
+    ' white-space: normal; height: auto; text-align: left; line-height: 1.5;'
+    ' transition: background-color 0.15s ease, border-color 0.15s ease,'
+    ' color 0.15s ease, transform 0.1s ease; }'
+    '[data-testid="stAppViewContainer"] .stButton > button:active {'
+    ' transform: scale(0.985); }'
 )
 _IG_CHOICE_CSS_BY_CONTEXT = {
     # 投稿画面の操作：白地＋細枠のリスト風ボタン
@@ -8269,7 +8539,7 @@ def render_photo_play(node_id, node):
     caption = "今日はゆいと駅前でいっぱい遊んだ！たのしかった〜✨"
     if node_id == "start":
         # 場面1：投稿前の下書きを、Instagramの投稿画面風スマホ枠で表示する
-        ig_post_screen(clock, caption, draft=True)
+        ig_post_screen(clock, caption, draft=True, web=True)
     elif node_id == "posted":
         notify_bar("あなたの投稿に、いいねとコメントがつきました")
         ig_post_screen(
@@ -8278,6 +8548,7 @@ def render_photo_play(node_id, node):
                 ("🌸", "yui_chan", "いい写真！楽しそう〜✨　今度わたしも連れてって！", "17:20"),
                 ("⚽", "riku_55", "駅前の広場だね！広くていいよね。ぼくも前に行ったことあるよ", "17:23"),
             ],
+            web=True,
         )
     elif node_id == "friends":
         notify_bar("いいねが増えています（♡ 12 → 21）")
@@ -8287,6 +8558,7 @@ def render_photo_play(node_id, node):
                 ("🌷", "sakura_saku", "写真うまい！何で撮ったの？", "17:25"),
                 ("🌸", "yui_chan", "わたしが撮ったんだよ〜📷　ほめてほめて！", "17:26"),
             ],
+            web=True,
         )
     elif node_id == "stranger":
         ig_post_screen(
@@ -8296,10 +8568,11 @@ def render_photo_play(node_id, node):
                 ("🌷", "sakura_saku", "写真うまい！", "17:25"),
                 ("🕶️", "tabibito88", "すごいいい写真！この駅前、どこにあるの？", "17:32", True),
             ],
+            web=True,
         )
     elif node_id == "after_vague":
         # 場面5（ぼかし返信ルート）：知らないアカウントからDMが届いた場面
-        ig_dm_list_screen(clock)
+        ig_dm_list_screen(clock, web=True)
     # 選択肢ボタン（この後にメイン側で描画される）を、場面の文脈に合わせた
     # Instagram風の見た目にする（ボタン自体とラベルは従来のまま）
     _context = _IG_CHOICE_CONTEXTS.get(node_id, "plain")
@@ -8636,7 +8909,69 @@ def _x_shot_html(caption=None):
     )
 
 
-def x_home_screen(clock, inner, tabs=True, fab=True, badge_msg=False, badge_bell=None):
+def _x_web_nav():
+    """X Web版の左ナビ列（広い幅でのみCSSで表示される装飾）。"""
+    return (
+        '<div class="x-nav">'
+        '<div class="x-nav-logo">𝕏</div>'
+        '<div class="x-nav-item active">' + _X_SVG_HOME
+        + '<span class="x-nav-label">ホーム</span></div>'
+        '<div class="x-nav-item">' + _X_SVG_SEARCH
+        + '<span class="x-nav-label">話題を検索</span></div>'
+        '<div class="x-nav-item">' + _X_SVG_BELL
+        + '<span class="x-nav-label">通知</span></div>'
+        '<div class="x-nav-item">' + _X_SVG_MAIL
+        + '<span class="x-nav-label">メッセージ</span></div>'
+        '<div class="x-nav-item"><span class="x-top-ava">🙂</span>'
+        + '<span class="x-nav-label">プロフィール</span></div>'
+        '<div class="x-nav-postbtn">ポストする</div>'
+        '<div class="x-nav-profile"><span class="x-ava sm">🙂</span>'
+        '<span class="who"><span class="nm">そらの裏アカ</span><br>'
+        '<span class="hd">@sora_ura</span></span></div>'
+        "</div>"
+    )
+
+
+def _x_web_aside():
+    """X Web版の右サイドバー（検索・トレンド・おすすめ、装飾）。"""
+    return (
+        '<div class="x-aside">'
+        '<div class="x-aside-search">' + _X_SVG_SEARCH + "<span>検索</span></div>"
+        '<div class="x-aside-box"><div class="x-aside-title">いまどうなってる？</div>'
+        '<div class="x-aside-trend"><div class="cat">学校のトレンド</div>'
+        '<div class="kw">#情報モラル</div><div class="cnt">1,204件のポスト</div></div>'
+        '<div class="x-aside-trend"><div class="cat">テクノロジーのトレンド</div>'
+        '<div class="kw">スクリーンショット</div><div class="cnt">8,932件のポスト</div></div>'
+        '<div class="x-aside-trend"><div class="cat">学校のトレンド</div>'
+        '<div class="kw">#鍵アカ</div><div class="cnt">2,317件のポスト</div></div>'
+        "</div>"
+        '<div class="x-aside-box"><div class="x-aside-title">おすすめユーザー</div>'
+        '<div class="x-aside-user"><span class="x-ava sm">🌸</span>'
+        '<span class="who"><span class="nm">ゆい</span><br>'
+        '<span class="hd">@yui_chan</span></span>'
+        '<span class="x-aside-followbtn">フォロー</span></div>'
+        '<div class="x-aside-user"><span class="x-ava sm">💬</span>'
+        '<span class="who"><span class="nm">みく</span><br>'
+        '<span class="hd">@miku_chan</span></span>'
+        '<span class="x-aside-followbtn">フォロー</span></div>'
+        "</div>"
+        '<div class="x-aside-foot">この画面は練習用の再現です<br>'
+        "実際のXではありません</div>"
+        "</div>"
+    )
+
+
+def _x_wrap_web(phone_html):
+    """スマホ枠をWeb版レイアウト（左ナビ＋中央列＋右サイドバー）で包む。
+
+    狭い幅ではラッパーが display:contents になり、従来のスマホ版の
+    見た目のままになる。広い幅でのみ3カラムになる（CSS側で切替）。
+    """
+    return '<div class="x-web">' + _x_web_nav() + phone_html + _x_web_aside() + "</div>"
+
+
+def x_home_screen(clock, inner, tabs=True, fab=True, badge_msg=False, badge_bell=None,
+                  web=False):
     """Xのホーム（タイムライン）画面風に、ポスト群をスマホ枠で表示する。"""
     html = (
         '<div class="x-phone">'
@@ -8648,10 +8983,10 @@ def x_home_screen(clock, inner, tabs=True, fab=True, badge_msg=False, badge_bell
         + _x_bottom_nav(badge_msg=badge_msg, badge_bell=badge_bell)
         + "</div>"
     )
-    st.markdown(html, unsafe_allow_html=True)
+    st.markdown(_x_wrap_web(html) if web else html, unsafe_allow_html=True)
 
 
-def x_detail_screen(clock, title, sub, inner):
+def x_detail_screen(clock, title, sub, inner, web=False):
     """Xの詳細画面（ポストのスレッド表示など）風にスマホ枠で表示する。"""
     html = (
         '<div class="x-phone">'
@@ -8661,10 +8996,10 @@ def x_detail_screen(clock, title, sub, inner):
         + _x_bottom_nav()
         + "</div>"
     )
-    st.markdown(html, unsafe_allow_html=True)
+    st.markdown(_x_wrap_web(html) if web else html, unsafe_allow_html=True)
 
 
-def x_profile_screen(clock):
+def x_profile_screen(clock, web=False):
     """鍵付きアカウントのプロフィール画面風にスマホ枠で表示する（場面1用）。"""
     html = (
         '<div class="x-phone">'
@@ -8690,11 +9025,11 @@ def x_profile_screen(clock):
         + _x_bottom_nav()
         + "</div>"
     )
-    st.markdown(html, unsafe_allow_html=True)
+    st.markdown(_x_wrap_web(html) if web else html, unsafe_allow_html=True)
 
 
 def x_dm_screen(clock, name, username, avatar, messages, attachment=None,
-                time_divider=None):
+                time_divider=None, web=False):
     """XのDM画面風に、吹き出しでメッセージを表示する。messages は ("other"/"me", 本文)。"""
     rows = []
     if time_divider:
@@ -8723,10 +9058,10 @@ def x_dm_screen(clock, name, username, avatar, messages, attachment=None,
         + '<span class="ig-input-icons">' + _X_SVG_IMAGE + "</span></div>"
         + "</div>"
     )
-    st.markdown(html, unsafe_allow_html=True)
+    st.markdown(_x_wrap_web(html) if web else html, unsafe_allow_html=True)
 
 
-def x_dm_list_screen(clock, rows_data):
+def x_dm_list_screen(clock, rows_data, web=False):
     """Xのメッセージ一覧風に、複数人からのメッセージを表示する。
 
     rows_data は (アバター絵文字, 名前, ユーザー名, プレビュー, 時刻, 未読フラグ)。
@@ -8752,7 +9087,7 @@ def x_dm_list_screen(clock, rows_data):
         + _x_bottom_nav(badge_msg=True)
         + "</div>"
     )
-    st.markdown(html, unsafe_allow_html=True)
+    st.markdown(_x_wrap_web(html) if web else html, unsafe_allow_html=True)
 
 
 # ---------- v9: 鍵垢シナリオの選択肢をX風にする（表示のみ） ----------
@@ -8857,7 +9192,7 @@ def render_locked_play(node_id, node):
     st.write("")
     if node_id == "start":
         # 場面1：鍵付きアカウントのプロフィールを、Xのプロフィール画面風に表示する
-        x_profile_screen(clock)
+        x_profile_screen(clock, web=True)
         notify_bar("💬 みくからDMが届いています（未読 1件）")
     elif node_id == "written":
         # 場面2：自分のポストと、フォロワーからの返信をスレッド表示する
@@ -8873,7 +9208,7 @@ def render_locked_play(node_id, node):
                               "何があったか、今度聞くね")
         inner += _x_post_html("⚽", "りく", "riku_55", "22:21",
                               "えっ、何があったの？大丈夫？")
-        x_detail_screen(clock, "ポスト", None, inner)
+        x_detail_screen(clock, "ポスト", None, inner, web=True)
     elif node_id == "night":
         # 場面3：その夜。フォロワーから他愛のない返信が来ている
         inner = _x_post_html(
@@ -8884,7 +9219,7 @@ def render_locked_play(node_id, node):
         )
         inner += _x_post_html("🌷", "さくら", "sakura_saku", "22:58",
                               "ねえ、明日の持ち物って体操服だっけ？")
-        x_detail_screen(clock, "ポスト", None, inner)
+        x_detail_screen(clock, "ポスト", None, inner, web=True)
     elif node_id == "nextday":
         # 場面2（別ルート）：学校で直接会って話す場面（SNS画面は出さない）
         chat_bubble("assistant", "友だち", "🙂", "08:05",
@@ -8896,7 +9231,7 @@ def render_locked_play(node_id, node):
             "〇〇のやつ、ほんとにむかつく。もう知らない…💢",
             replies="4", reposts="0", likes="3", locked=True,
         )
-        x_home_screen(clock, inner, tabs=False, fab=False)
+        x_home_screen(clock, inner, tabs=False, fab=False, web=True)
         notify_bar("朝、みくからメッセージが届きました（💬 DM 未読 1件）")
         x_dm_screen(
             clock, "みく", "miku_chan", "💬",
@@ -8906,6 +9241,7 @@ def render_locked_play(node_id, node):
                 "（あなたの鍵アカ投稿のスクショ。鍵マークのついた画面が、"
                 "そのまま写っています）"),
             time_divider="今日 07:48",
+            web=True,
         )
     elif node_id == "apology":
         # 場面5：直接謝りに行く場面＋みくからのDM
@@ -8917,6 +9253,7 @@ def render_locked_play(node_id, node):
             [("other", "先生が間に入ってくれるって。あと、学校から家の人にも"
               "連絡が行くみたい…")],
             time_divider="今日 12:40",
+            web=True,
         )
     elif node_id == "spread":
         # 場面5：スクショがまとめアカウントに載り、拡散していく場面
@@ -8930,7 +9267,7 @@ def render_locked_play(node_id, node):
                               "これ面白いね、他のグループにも送っちゃった（笑）")
         inner += _x_post_html("👤", "クラスの子", "classmate_6", "17:22",
                               "これ、うちの学校の話じゃない…？")
-        x_home_screen(clock, inner, badge_bell="3")
+        x_home_screen(clock, inner, badge_bell="3", web=True)
         notify_bar("リポストが増えています（🔁 9 → 27）")
         notify_bar("書かれた友だちから、メッセージが届きました")
         x_dm_list_screen(clock, [
@@ -8940,7 +9277,7 @@ def render_locked_play(node_id, node):
              "送った人に「消して」って言ったけど、もう何人にも回ってるって…", "17:20", False),
             ("🙂", "書かれた友だち", "tomodachi",
              "ねえ…あの投稿、私のことだよね。鍵アカでも、見えちゃうんだね…", "17:26", True),
-        ])
+        ], web=True)
     elif node_id == "school":
         # 場面6：先生に呼ばれる場面＋家の人からのメッセージ
         chat_bubble("assistant", "先生", "🧑‍🏫", "09:10",
@@ -8951,6 +9288,7 @@ def render_locked_play(node_id, node):
             clock, "家の人", "kazoku", "🏠",
             [("other", "学校から聞いたよ。今日はゆっくり話そう")],
             time_divider="今日 18:30",
+            web=True,
         )
     # 選択肢ボタン（この後にメイン側で描画される）を、場面の文脈に合わせた
     # X風の見た目にする（ボタン自体とラベルは従来のまま）
@@ -9643,10 +9981,38 @@ def get_aftermath_scenes():
 # 結末・「その後」・解説・先生用集計のレイアウトには影響しない。
 # セレクタはメイン領域（stMain）配下に限定し、サイドバーには効かせない。
 _PLAY_FULLSCREEN_CSS_COMMON = (
-    # Streamlit標準のヘッダー／ツールバー／デコレーションを隠す
+    # Streamlit標準のヘッダー／デコレーションを隠す
     'header[data-testid="stHeader"] { display: none !important; }'
-    '[data-testid="stToolbar"] { display: none !important; }'
     '[data-testid="stDecoration"] { display: none !important; }'
+    '[data-testid="stStatusWidget"] { display: none !important; }'
+    '[data-testid="stAppDeployButton"] { display: none !important; }'
+    '[data-testid="stToolbarActions"] { display: none !important; }'
+    '#MainMenu { visibility: hidden !important; }'
+    # ツールバー自体は消さない：サイドバーを開くボタンが中にあるため。
+    # 透明化して操作だけを通し、開閉ボタンだけを押せる状態で残す
+    # （以前はツールバーごと隠していたため、プレイ中にサイドバーを
+    # 開く手段がなくなっていた）。
+    '[data-testid="stToolbar"] {'
+    ' background: transparent !important; box-shadow: none !important;'
+    ' pointer-events: none !important; z-index: 1000002 !important; }'
+    '[data-testid="stToolbar"] [data-testid="stHeaderLogoContainer"] {'
+    ' display: none !important; }'
+    '[data-testid="stToolbar"] [data-testid="stExpandSidebarButton"], '
+    '[data-testid="stToolbar"] [data-testid="stSidebarCollapsedControl"], '
+    '[data-testid="stSidebarCollapsedControl"] {'
+    ' pointer-events: auto !important; visibility: visible !important; }'
+    # バージョンによっては開閉ボタンがヘッダー内にあるため、その場合だけ
+    # ヘッダーを透明で残し、ボタンだけ押せるようにする
+    'header[data-testid="stHeader"]:has([data-testid="stExpandSidebarButton"]), '
+    'header[data-testid="stHeader"]:has([data-testid="stSidebarCollapsedControl"]) {'
+    ' display: block !important; background: transparent !important;'
+    ' box-shadow: none !important; pointer-events: none !important;'
+    ' z-index: 1000002 !important; }'
+    'header[data-testid="stHeader"] [data-testid="stExpandSidebarButton"], '
+    'header[data-testid="stHeader"] [data-testid="stSidebarCollapsedControl"] {'
+    ' pointer-events: auto !important; }'
+    # ページスクロールも滑らかにする
+    '[data-testid="stMain"] { scroll-behavior: smooth; }'
     # メイン領域の最大幅と余白を無くし、表示領域いっぱいに広げる
     '[data-testid="stMain"] .block-container, '
     '[data-testid="stMainBlockContainer"] {'
@@ -9660,6 +10026,8 @@ _PLAY_FULLSCREEN_CSS_BY_KIND = {
         ' position: fixed !important; inset: 0 !important;'
         ' width: 100% !important; height: 100vh !important; height: 100dvh !important;'
         ' border: none !important; background-color: #ffffff; z-index: 1000000; }'
+        # 開いたサイドバーが固定表示のコンポーネントに覆われないようにする
+        '[data-testid="stSidebar"] { z-index: 1000001 !important; }'
     ),
     # 写真シナリオ（従来描画フォールバック）：Instagram風フレームを全幅にする
     "photo": (
@@ -9670,6 +10038,12 @@ _PLAY_FULLSCREEN_CSS_BY_KIND = {
         '[data-testid="stMain"] .ig-sharebar { max-width: none !important; }'
         '[data-testid="stAppViewContainer"] [data-testid="stMain"] .stButton {'
         ' max-width: none !important; }'
+        # 広い幅ではWeb版レイアウトの中央列の幅に戻す（メインCSSより優先）
+        '@media (min-width: 1024px) {'
+        ' [data-testid="stMain"] .igw .ig-phone {'
+        ' max-width: 630px !important;'
+        ' border-left: 1px solid #dbdbdb !important;'
+        ' border-right: 1px solid #dbdbdb !important; } }'
     ),
     # 鍵垢シナリオ：X風フレームを全幅にする（場面によってフレームが
     # 縦に複数並ぶため、高さは自然なままにする）
@@ -9681,6 +10055,12 @@ _PLAY_FULLSCREEN_CSS_BY_KIND = {
         '[data-testid="stMain"] .x-choicebar { max-width: none !important; }'
         '[data-testid="stAppViewContainer"] [data-testid="stMain"] .stButton {'
         ' max-width: none !important; }'
+        # 広い幅ではWeb版レイアウトの中央列（タイムライン）の幅に戻す
+        '@media (min-width: 1000px) {'
+        ' [data-testid="stMain"] .x-web .x-phone {'
+        ' max-width: 600px !important;'
+        ' border-left: 1px solid #eff3f4 !important;'
+        ' border-right: 1px solid #eff3f4 !important; } }'
     ),
     # ゲームシナリオ：フォートナイト風フレームを全幅にし、高さも画面を活かす
     "game": (
@@ -9707,18 +10087,48 @@ def _scroll_parent_to_top_once(marker):
     if ss.get("_scrolled_marker") == marker:
         return
     ss["_scrolled_marker"] = marker
+    # 以前は 0/60/300ms の3回だけ先頭に戻していたが、物語スタイルの解説で
+    # ページが重くなり、Streamlit側の描画確定（スクロール位置の復元）が
+    # それより後に起きると、戻した位置が上書きされて途中から開いて
+    # しまった。そのため、描画が落ち着くまでの約2.4秒間、間隔を空けて
+    # 繰り返し先頭に戻す。あわせてスクロールアンカリングを無効化し、
+    # ユーザーが自分でスクロールし始めたら、それ以上は引き戻さない。
     _components.html(
         "<script>"
-        "(function(){function t(){try{var p=window.parent;"
-        "p.scrollTo(0,0);"
+        "(function(){"
+        "var p=window.parent;if(!p)return;"
         "var d=p.document;"
+        "try{"
+        "if(d&&!d.getElementById('muse-anchor-fix')){"
+        "var st=d.createElement('style');st.id='muse-anchor-fix';"
+        "st.textContent=\"[data-testid='stMain'],"
+        "[data-testid='stAppViewContainer']{overflow-anchor:none !important;}\";"
+        "d.head.appendChild(st);}"
+        "}catch(e){}"
+        "var stopped=false;"
+        "function stop(){stopped=true;}"
+        "try{"
+        "p.addEventListener('wheel',stop,{passive:true,once:true});"
+        "p.addEventListener('touchmove',stop,{passive:true,once:true});"
+        "p.addEventListener('keydown',stop,{once:true});"
+        "}catch(e){}"
+        "function t(){"
+        "if(stopped)return;"
+        "try{"
+        "p.scrollTo(0,0);"
         "if(d){"
         "if(d.documentElement)d.documentElement.scrollTop=0;"
         "if(d.body)d.body.scrollTop=0;"
-        "var m=d.querySelector('section[data-testid=\"stMain\"]');"
-        "if(m)m.scrollTop=0;"
-        "}}catch(e){}}"
-        "t();setTimeout(t,60);setTimeout(t,300);})();"
+        "var sels=['[data-testid=\"stMain\"]',"
+        "'[data-testid=\"stAppViewContainer\"]','section.main'];"
+        "for(var i=0;i<sels.length;i++){"
+        "var el=d.querySelector(sels[i]);if(el)el.scrollTop=0;}"
+        "}"
+        "}catch(e){}}"
+        "t();"
+        "var times=[60,150,300,500,800,1200,1800,2400];"
+        "for(var i=0;i<times.length;i++)setTimeout(t,times[i]);"
+        "})();"
         "</script>",
         height=0,
     )
@@ -9869,16 +10279,12 @@ elif ss.screen == "ending":
         render_photo_ending()
     elif ss.scenario == "locked" and ss.ending_node in ("end_trap", "end_trap_light"):
         render_locked_ending()
-    if ss.outcome == "trap":
-        st.error("結末：罠にかかってしまいました…")
-        css = "ending-trap"
-    elif ss.outcome == "caution":
-        st.warning("結末：間一髪セーフ！でも、危なかった…")
-        css = "ending-safe"
-    else:
-        st.success("結末：回避できました！")
-        css = "ending-safe"
-    st.markdown(f'<div class="{css}">{ss.ending_text}</div>', unsafe_allow_html=True)
+    # 結末画面では判定（罠にかかった／間一髪／回避できた）や危険度を
+    # 明かさず、物語の結末そのものだけを見せる。何が起きていたかは、
+    # 解説画面の冒頭で後から明かす（普段通りの行動をしてもらう設計に
+    # 合わせ、子どもに「引っかかった」と先に教えないため）。
+    # ※ログに記録される結末ラベル・罠フラグ・内部の outcome 判定は不変。
+    st.markdown(f'<div class="story">{ss.ending_text}</div>', unsafe_allow_html=True)
     st.write("")
     st.info("物語の中では、この結末は取り消せません。でも大丈夫。これは練習です。"
             "次は「解説」を見て、どうすればよかったか確認しましょう。")
@@ -9925,6 +10331,9 @@ elif ss.screen == "explain":
     st.info("これは「油断に気づく」ための練習です。罠にかかったとしても、"
             "責めるためのものではありません。本番で失敗しないために、"
             "ここで気づくことが大事です。")
+    # 結末画面では明かさなかった結果を、ここで初めて伝える
+    tps = applied_turning_points()
+    _explain_intro(tps)
 
     # ---- あなたの選んだ道（タイムライン＋危険度ゲージ） ----
     st.subheader("あなたの選んだ道")
@@ -9943,7 +10352,6 @@ elif ss.screen == "explain":
     # ---- 分かれ目だった場面 ----
     st.write("")
     st.subheader("分かれ目だった場面")
-    tps = applied_turning_points()
     if EXPLAIN_STORY_STYLE:
         # v13：場面を各シナリオの画面で再現し、注釈吹き出しで振り返る
         render_explain_turning_points_story(tps)
