@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preload" as="image" href="station.jpg">
 <style>
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; background: #ffffff; height: 100%; }
@@ -175,16 +176,22 @@
     position: absolute; inset: 0; width: 100%; height: 100%;
     object-fit: cover; display: block;
   }
-  .ig-photo { position: relative; aspect-ratio: 3 / 2; background: #dfe9ef; overflow: hidden; }
-  .ig-photo img { position: relative; z-index: 1; width: 100%; height: 100%; object-fit: cover; }
+  .ig-photo { position: relative; aspect-ratio: 3 / 2; background: #e9e6e1; overflow: hidden; }
+  /* 読み込み前は写真がふわっと現れるようにし、プレースホルダーとの
+     切り替わりが目立たないようにする（色味も写真に近い無彩色寄りに） */
+  .ig-photo img {
+    position: relative; z-index: 1; width: 100%; height: 100%; object-fit: cover;
+    opacity: 0; transition: opacity 0.3s ease;
+  }
+  .ig-photo img.ig-loaded { opacity: 1; }
   .ig-photo-fallback {
     position: absolute; inset: 0; z-index: 0;
-    background: linear-gradient(180deg, #8ec9ee, #e8f6ff);
+    background: linear-gradient(180deg, #d8d5cf, #efedea);
     display: flex; align-items: center; justify-content: center;
   }
   .ig-photo-sign {
-    background: #ffffff; border: 3px solid #22303c; border-radius: 8px;
-    padding: 0.45rem 1.3rem; font-size: 1.6rem; font-weight: 800; color: #14202b;
+    background: rgba(255, 255, 255, 0.85); border: 2px solid #8a8a8a; border-radius: 8px;
+    padding: 0.35rem 1.1rem; font-size: 1.3rem; font-weight: 800; color: #555555;
   }
   .ig-photo-sign small { color: #009944; font-size: 1.05rem; margin-right: 0.4rem; }
 
@@ -250,6 +257,104 @@
   .ig-story-text { padding: 0 1.35rem; font-size: 1.1rem; line-height: 1.95; white-space: pre-wrap; min-height: 170px; }
   .ig-story .ig-choices-label { color: #aeb6c2; }
   .ig-story .ig-choices { padding-bottom: 1.25rem; }
+
+  /* ===== v14: 場面5（ストーリー風）の中央寄せ ===== */
+  /* 本文が上・選択肢が下に離れて中央が大きく空かないよう、
+     日付・本文・選択肢をひとまとまりとして縦中央に置く */
+  .ig-phone.ig-story { justify-content: center; }
+  .ig-story .ig-story-text { flex: 0 1 auto; min-height: 0; }
+
+  /* ===== v14: レスポンシブ（Instagram Web版レイアウト） ===== */
+  /* 狭い幅（スマホ）では従来どおり：ナビ・おすすめ列は出さず、
+     メインラッパーは display:contents で従来のフレックス配置を保つ */
+  .ig-web-nav, .ig-web-aside { display: none; }
+  .ig-web-main { display: contents; }
+  .ig-web-logo {
+    font-family: "Segoe Script", "Brush Script MT", cursive;
+    font-size: 1.5rem; font-weight: 700; padding: 0.4rem 0.7rem 1.1rem;
+  }
+  .ig-web-navitem {
+    display: flex; align-items: center; gap: 0.9rem;
+    padding: 0.62rem 0.7rem; border-radius: 9px; font-size: 1.0rem; color: #111111;
+  }
+  .ig-web-navitem.active { font-weight: 800; }
+  .ig-web-navitem .ig-ava { width: 26px; height: 26px; font-size: 0.95rem; }
+  .ig-web-profile { display: flex; align-items: center; gap: 0.7rem; padding: 0.2rem 0.2rem 1.0rem; }
+  .ig-web-sug-head {
+    display: flex; justify-content: space-between; align-items: center;
+    color: #8a8a8a; font-weight: 700; font-size: 0.9rem; margin-bottom: 0.5rem;
+  }
+  .ig-web-sug-head span:last-child { color: #111111; font-size: 0.8rem; }
+  .ig-web-sug { display: flex; align-items: center; gap: 0.65rem; padding: 0.32rem 0; }
+  .ig-web-sug .who { line-height: 1.3; }
+  .ig-web-sug .who b { font-size: 0.92rem; }
+  .ig-web-sug .who div { font-size: 0.8rem; color: #8a8a8a; }
+  .ig-web-sug .follow { margin-left: auto; color: #0095f6; font-size: 0.82rem; font-weight: 700; flex: 0 0 auto; }
+  .ig-web-foot { margin-top: 1.4rem; font-size: 0.72rem; color: #c7c7c7; line-height: 1.7; }
+
+  @media (min-width: 1024px) {
+    /* 広い幅（PC・タブレット横向き）では Instagram Web版の配置にする：
+       左ナビ列＋中央フィード列。スクロールは中央列の中で起きる */
+    .ig-phone { flex-direction: row; overflow: hidden; }
+    .ig-web-nav {
+      display: flex; flex-direction: column; flex: 0 0 245px;
+      border-right: 1px solid #dbdbdb; padding: 1.5rem 0.75rem 1rem;
+      background-color: #ffffff;
+    }
+    .ig-web-main {
+      display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0;
+      overflow-y: auto; align-items: center; scroll-behavior: smooth;
+    }
+    .ig-web-main > * { width: 100%; max-width: 630px; flex-shrink: 0; }
+    /* Web版には無いスマホ用部品（ステータスバー・上部バー・下部ナビ）は隠す */
+    .ig-web-main .ig-status,
+    .ig-web-main .ig-topbar,
+    .ig-web-main .ig-bottomnav { display: none; }
+    .ig-web-main .ig-photo { max-height: 62dvh; }
+    .ig-web-main .ig-composer-head { margin-top: 1.2rem; }
+    /* ストーリー風の場面は、暗い画面のまま中央に収める（ナビは出さない） */
+    .ig-phone.ig-story .ig-web-nav,
+    .ig-phone.ig-story .ig-web-aside { display: none; }
+    .ig-phone.ig-story .ig-web-main { justify-content: center; }
+    .ig-phone.ig-story .ig-web-main > * { max-width: 560px; }
+  }
+  @media (min-width: 1280px) {
+    /* さらに広い幅では、右におすすめ列（装飾）を出す */
+    .ig-web-aside {
+      display: block; flex: 0 0 320px; padding: 2.0rem 1.1rem;
+      background-color: #ffffff; overflow-y: auto;
+    }
+    .ig-phone.ig-story .ig-web-aside { display: none; }
+  }
+
+  /* ===== v14: 滑らかなアニメーション（短く、操作をブロックしない） ===== */
+  .ig-phone { scroll-behavior: smooth; animation: igScreenIn 0.25s ease both; }
+  @keyframes igScreenIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes igRise {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes igPop {
+    0% { transform: scale(1); }
+    40% { transform: scale(1.28); }
+    100% { transform: scale(1); }
+  }
+  /* コメント・DMは下からふわっと現れる（ずらしは最大0.15秒まで） */
+  .ig-comment, .ig-msg-row, .ig-dm-row { animation: igRise 0.3s ease both; }
+  .ig-comments .ig-comment:nth-child(2), .ig-dm-body .ig-msg-row:nth-child(3) { animation-delay: 0.05s; }
+  .ig-comments .ig-comment:nth-child(3), .ig-dm-body .ig-msg-row:nth-child(4) { animation-delay: 0.1s; }
+  .ig-comments .ig-comment:nth-child(n+4), .ig-dm-body .ig-msg-row:nth-child(n+5) { animation-delay: 0.15s; }
+  /* いいねアイコンの小さなポップ */
+  .ig-actions .ig-icon:first-child { animation: igPop 0.35s ease 0.1s both; }
+  @media (prefers-reduced-motion: reduce) {
+    .ig-phone, .ig-web-main { scroll-behavior: auto; }
+    .ig-phone, .ig-comment, .ig-msg-row, .ig-dm-row,
+    .ig-actions .ig-icon:first-child { animation: none !important; }
+    .ig-photo img { transition: none; }
+  }
 </style>
 </head>
 <body>
@@ -267,28 +372,18 @@ function setComponentValue(value) {
   postToStreamlit("streamlit:setComponentValue", { value: value, dataType: "json" });
 }
 function setFrameHeight() {
+  // iframeの高さは「親ウィンドウの表示領域の高さ」に固定する。
+  // 以前は中身の自然な高さも報告していたため、iframe自体が画面より
+  // 高くなり、フィードが内部スクロールせず、ページ全体をスクロール
+  // しなければ選択肢に届かなかった。表示領域ぴったりにすることで、
+  // 本物のアプリと同じく、フィード（.ig-phone／.ig-web-main）の中で
+  // スクロールが起きるようになる。
   var h = 0;
-  // 全画面表示が基本なので、最低でもiframeの表示領域の高さを確保する
-  if (window.innerHeight) { h = Math.max(h, window.innerHeight || 0); }
-  // 親側CSSでiframeを固定できなかった場合に備え、中身の自然な
-  // 高さ（子要素の合計）も報告し、iframeが内容まで広がるようにする
-  var phone = document.querySelector(".ig-phone");
-  if (phone) {
-    var sum = 0;
-    for (var i = 0; i < phone.children.length; i++) {
-      sum += phone.children[i].offsetHeight || 0;
-    }
-    h = Math.max(h, sum);
-  }
-  if (document.body) {
-    h = Math.max(h, document.body.scrollHeight || 0, document.body.offsetHeight || 0);
-  }
-  if (document.documentElement) {
-    h = Math.max(h, document.documentElement.scrollHeight || 0);
-  }
-  var root = document.getElementById("root");
-  if (root) { h = Math.max(h, root.scrollHeight || 0, root.offsetHeight || 0); }
-  postToStreamlit("streamlit:setFrameHeight", { height: h > 0 ? h : 720 });
+  try {
+    if (window.parent && window.parent.innerHeight) { h = window.parent.innerHeight; }
+  } catch (e) { /* 親に触れない場合は自iframeの高さで代替 */ }
+  if (!h) { h = window.innerHeight || 720; }
+  postToStreamlit("streamlit:setFrameHeight", { height: h });
 }
 
 /* ---------- アイコン（app.py の _IG_SVG_* と同じSVG） ---------- */
@@ -331,7 +426,9 @@ function notifyBar(spec) {
 function photoHTML() {
   return '<div class="ig-photo">' +
     '<div class="ig-photo-fallback"><div class="ig-photo-sign"><small>JR</small>大原駅</div></div>' +
-    '<img src="station.jpg" alt="駅前で撮った写真" onerror="this.style.display=\'none\'">' +
+    '<img src="station.jpg" alt="駅前で撮った写真" ' +
+    'onload="this.classList.add(\'ig-loaded\')" ' +
+    'onerror="this.style.display=\'none\'">' +
     '</div>';
 }
 function commentRows(comments) {
@@ -419,6 +516,32 @@ function sceneHTML(spec) {
     choicesHTML(spec);
 }
 
+/* ---------- Web版レイアウトの列（広い幅でのみCSSで表示される装飾） ---------- */
+function webNavHTML() {
+  return '<div class="ig-web-nav">' +
+    '<div class="ig-web-logo">Instagram</div>' +
+    '<div class="ig-web-navitem active">' + SVG.home + '<span>ホーム</span></div>' +
+    '<div class="ig-web-navitem">' + SVG.searchDark + '<span>検索</span></div>' +
+    '<div class="ig-web-navitem">' + SVG.reels + '<span>リール</span></div>' +
+    '<div class="ig-web-navitem">' + SVG.send + '<span>メッセージ</span></div>' +
+    '<div class="ig-web-navitem">' + SVG.heart + '<span>お知らせ</span></div>' +
+    '<div class="ig-web-navitem">' + SVG.plus + '<span>作成</span></div>' +
+    '<div class="ig-web-navitem"><span class="ig-ava">🙂</span><span>プロフィール</span></div>' +
+    '</div>';
+}
+function webAsideHTML() {
+  return '<div class="ig-web-aside">' +
+    '<div class="ig-web-profile"><span class="ig-ava big">🙂</span>' +
+    '<div class="who"><b>sora_photo</b><div style="color:#8a8a8a;font-size:0.85rem">そら</div></div>' +
+    '<span class="follow" style="margin-left:auto;color:#0095f6;font-size:0.82rem;font-weight:700">切り替える</span></div>' +
+    '<div class="ig-web-sug-head"><span>おすすめ</span><span>すべて見る</span></div>' +
+    '<div class="ig-web-sug"><span class="ig-ava">🌸</span><div class="who"><b>yui_chan</b><div>フォロワー：riku_55</div></div><span class="follow">フォローする</span></div>' +
+    '<div class="ig-web-sug"><span class="ig-ava">🌷</span><div class="who"><b>sakura_saku</b><div>フォロワー：yui_chan</div></div><span class="follow">フォローする</span></div>' +
+    '<div class="ig-web-sug"><span class="ig-ava">⚽</span><div class="who"><b>riku_55</b><div>おすすめ</div></div><span class="follow">フォローする</span></div>' +
+    '<div class="ig-web-foot">この画面は練習用の再現です<br>実際のInstagramではありません</div>' +
+    '</div>';
+}
+
 function buildHTML(spec) {
   var inner, cls = "ig-phone";
   switch (spec.screen.type) {
@@ -427,7 +550,12 @@ function buildHTML(spec) {
     case "scene": cls += " ig-story"; inner = sceneHTML(spec); break;
     default: inner = postHTML(spec); break;
   }
-  return '<div class="' + cls + '">' + inner + '</div>';
+  // 広い幅ではWeb版レイアウト（左ナビ＋中央列＋右おすすめ列）になるよう、
+  // 画面本体を .ig-web-main で包む。狭い幅では display:contents で
+  // 従来どおりの配置になる（タップ判定は #root への委譲のまま不変）。
+  return '<div class="' + cls + '">' + webNavHTML() +
+    '<div class="ig-web-main">' + inner + '</div>' +
+    webAsideHTML() + '</div>';
 }
 
 /* ---------- 描画とタップ処理 ---------- */
@@ -439,6 +567,11 @@ function render(args) {
   currentSpec = args.spec;
   tapped = false;
   document.getElementById("root").innerHTML = buildHTML(currentSpec);
+  // 先読み済みで onload より先に読み込みが終わっている場合の保険
+  var imgs = document.querySelectorAll(".ig-photo img");
+  for (var i = 0; i < imgs.length; i++) {
+    if (imgs[i].complete && imgs[i].naturalWidth > 0) { imgs[i].classList.add("ig-loaded"); }
+  }
   if (window.requestAnimationFrame) {
     window.requestAnimationFrame(function () { setFrameHeight(); });
   }
