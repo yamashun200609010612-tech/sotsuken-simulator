@@ -1810,8 +1810,7 @@ def render_timeline():
             f'<div class="tl-card"><div class="tl-stage">{_html.escape(stage)}</div>'
             f'<div class="tl-choice">{_html.escape(label)}</div>{badge}</div></div>'
         )
-    end_label = {"trap": "罠にかかってしまった", "caution": "間一髪セーフ",
-                 "safe": "回避できた"}.get(ss.outcome, "")
+    end_label = outcome_display_label(ss.outcome)
     items.append(
         '<div class="tl-item end"><div class="tl-dot">🏁</div>'
         '<div class="tl-card"><div class="tl-stage">結末</div>'
@@ -2048,7 +2047,7 @@ def _explain_intro(tps):
                           tp["labels"][0])
             did.append(f"「{tp['title']}」で『{chosen}』を選んだこと")
     if ss.outcome == "trap":
-        head = "実は…あなたは、罠にかかっていました"
+        head = "実は…あなたは、アウトでした"
         body = ("物語の中で起きたことは、偶然ではありません。"
                 "あなたの選んだ行動が、そのまま結果につながったのです。")
     elif ss.outcome == "caution":
@@ -10238,6 +10237,132 @@ def _fit_photo_iframe_to_sidebar():
 
 
 # ============================================================
+# 表示用ラベル（子ども向けの呼び方）と先生用ダッシュボード
+#   ログCSVに記録される結末ラベル文字列（「罠にかかった」等）は
+#   測定データなので一切変えず、画面表示のときだけ読み替える。
+# ============================================================
+OUTCOME_DISPLAY = {
+    "trap": "アウト",
+    "caution": "間一髪",
+    "safe": "セーフ（回避）",
+}
+
+
+def outcome_display_label(outcome):
+    """内部の outcome（trap/caution/safe）を、子ども向けの表示名に読み替える。"""
+    return OUTCOME_DISPLAY.get(outcome, "")
+
+
+def outcome_from_log_label(label):
+    """ログCSVの結末ラベル文字列から、内部の outcome カテゴリに戻す（集計用）。
+
+    ログの文字列そのものは変えず、集計のときだけ対応付ける。
+    シナリオ3の間一髪は「回避できた（1つだけ答えた）」と記録されるため、
+    その文字列も間一髪として数える。
+    """
+    s = str(label)
+    if s.startswith("罠にかかった"):
+        return "trap"
+    if s.startswith("間一髪"):
+        return "caution"
+    if s == "回避できた（1つだけ答えた）":
+        return "caution"
+    if s.startswith("回避できた"):
+        return "safe"
+    return None
+
+
+def _can_view_teacher_summary(user_id):
+    """先生用集計を表示してよいIDか（本人用0601 と 先生用ID帯9001〜9010）。"""
+    s = str(user_id).strip()
+    if s == "0601":
+        return True
+    return s.isdigit() and 9001 <= int(s) <= 9010
+
+
+def _outcome_pie_figure(counts, colors):
+    """結末の内訳の円グラフ（matplotlib）。使えない環境では None を返す。"""
+    try:
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+        from matplotlib import font_manager
+    except Exception:
+        return None
+    # 日本語ラベルが文字化けしないよう、日本語フォントがあれば使う
+    try:
+        available = {f.name for f in font_manager.fontManager.ttflist}
+        for cand in ("Noto Sans CJK JP", "Noto Sans JP", "IPAexGothic",
+                     "IPAGothic", "TakaoGothic"):
+            if cand in available:
+                matplotlib.rcParams["font.family"] = cand
+                break
+    except Exception:
+        pass
+    labels, sizes, cols = [], [], []
+    for oc in ("trap", "caution", "safe"):
+        if counts[oc] > 0:
+            labels.append(outcome_display_label(oc))
+            sizes.append(counts[oc])
+            cols.append(colors[oc])
+    fig, ax = plt.subplots(figsize=(3.2, 3.2))
+    ax.pie(sizes, labels=labels, colors=cols, autopct="%1.0f%%",
+           pctdistance=0.75, startangle=90, counterclock=False,
+           textprops={"fontsize": 11})
+    ax.set(aspect="equal")
+    fig.tight_layout()
+    return fig
+
+
+def render_teacher_dashboard(first):
+    """先生用ダッシュボード：シナリオごとの結末の内訳（円グラフ＋表）。
+
+    初回（1回目）の試行のみ・クラス全体の集計のみ（個人が特定できる
+    形にはしない）。この関数が呼ばれるたび（＝ページを開くたび）に、
+    その時点までのログで集計し直す。
+    """
+    import pandas as pd
+
+    fin = first[first["場面/段階"] == "結末"]
+    st.subheader("結末の内訳（初回のみ）")
+    st.caption("ページを開くたびに、その時点までの記録で集計し直しています。")
+    if fin.empty:
+        st.write("まだ記録がありません。")
+        return
+    colors = {"trap": "#dc2626", "caution": "#d97706", "safe": "#128a5c"}
+    for sid, sc in SCENARIOS.items():
+        sub = fin[fin["シナリオID"] == sid]
+        st.markdown(f"**{sc['title']}**")
+        if sub.empty:
+            st.write("まだ記録がありません。")
+            continue
+        counts = {"trap": 0, "caution": 0, "safe": 0}
+        for label in sub["選択内容"]:
+            oc = outcome_from_log_label(label)
+            if oc in counts:
+                counts[oc] += 1
+        total = sum(counts.values())
+        if total == 0:
+            st.write("まだ記録がありません。")
+            continue
+        rows = [{
+            "結末": outcome_display_label(oc),
+            "人数": counts[oc],
+            "割合": f"{counts[oc] / total * 100:.0f}%",
+        } for oc in ("trap", "caution", "safe")]
+        col_chart, col_table = st.columns(2)
+        with col_chart:
+            fig = _outcome_pie_figure(counts, colors)
+            if fig is not None:
+                st.pyplot(fig)
+            else:
+                st.caption("（グラフを表示できない環境です。右の表をご覧ください）")
+        with col_table:
+            st.dataframe(pd.DataFrame(rows), use_container_width=True,
+                         hide_index=True)
+
+
+# ============================================================
 # 画面1：ID入力
 # ============================================================
 if ss.screen == "id":
@@ -10282,7 +10407,7 @@ elif ss.screen == "select":
         st.rerun()
 
     # ---------- 簡易集計（初回のみ対象） ----------
-    if ss.user_id == "0601":  # 先生用集計は本人用ID（0601）のときだけ表示
+    if _can_view_teacher_summary(ss.user_id):  # 先生用集計は本人用ID（0601）と先生用ID（9001〜9010）のときだけ表示
         with st.expander("集計を見る（先生用）"):
             if not os.path.exists(LOG_FILE):
                 st.write("まだ記録がありません。")
@@ -10326,6 +10451,9 @@ elif ss.screen == "select":
                         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
                     else:
                         st.write("まだ場面ごとの記録がありません。")
+
+                    # ---------- 結末の内訳ダッシュボード（円グラフ＋表） ----------
+                    render_teacher_dashboard(first)
 
 # ============================================================
 # 画面3：物語を進める
@@ -10432,7 +10560,7 @@ elif ss.screen == "explain":
     _scroll_parent_to_top_once(("explain", ss.scenario, ss.attempt))
     sc = SCENARIOS[ss.scenario]
     st.title("解説")
-    st.info("これは「油断に気づく」ための練習です。罠にかかったとしても、"
+    st.info("これは「油断に気づく」ための練習です。アウトになったとしても、"
             "責めるためのものではありません。本番で失敗しないために、"
             "ここで気づくことが大事です。")
     # 結末画面では明かさなかった結果を、ここで初めて伝える
