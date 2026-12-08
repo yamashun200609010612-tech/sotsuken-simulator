@@ -930,6 +930,97 @@ st.markdown(
     .gl-typing { color: #8fa5cc; font-style: italic; }
     .gl-stamp { font-size: 2.3rem; line-height: 1.25; margin: 0.1rem 0 0.3rem 0.4rem; }
     .gl-new { background-color: rgba(255, 209, 102, 0.10); border-radius: 8px; padding: 0.15rem 0.4rem; }
+    /* ---- v7: シナリオ1（写真）Instagram風スマホ画面 ---- */
+    .ig-phone {
+        max-width: 400px; margin: 0.6rem auto; background-color: #ffffff; color: #111111;
+        border: 3px solid #1f2430; border-radius: 34px; overflow: hidden;
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+        font-family: -apple-system, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+    }
+    .ig-status {
+        display: flex; justify-content: space-between; align-items: center;
+        padding: 0.5rem 1.15rem 0.15rem; font-size: 0.92rem; font-weight: 700;
+    }
+    .ig-status-icons { display: inline-flex; gap: 0.45rem; align-items: center; font-size: 0.85rem; }
+    .ig-topbar {
+        display: flex; justify-content: space-between; align-items: center;
+        padding: 0.3rem 0.95rem 0.45rem; border-bottom: 1px solid #e6e6e6;
+    }
+    .ig-logo { font-family: "Segoe Script", "Brush Script MT", cursive; font-size: 1.45rem; font-weight: 700; }
+    .ig-top-icons { display: inline-flex; gap: 0.95rem; align-items: center; flex: 0 0 auto; }
+    .ig-icon { width: 25px; height: 25px; display: inline-block; vertical-align: middle; }
+    .ig-profile { display: flex; align-items: center; gap: 0.65rem; padding: 0.55rem 0.9rem; }
+    .ig-avatar {
+        flex: 0 0 auto; width: 42px; height: 42px; border-radius: 50%;
+        background: linear-gradient(45deg, #feda75, #fa7e1e, #d62976, #962fbf, #4f5bd5);
+        display: flex; align-items: center; justify-content: center;
+    }
+    .ig-avatar > span {
+        width: 36px; height: 36px; border-radius: 50%; background-color: #ffffff;
+        display: flex; align-items: center; justify-content: center; font-size: 1.25rem;
+    }
+    .ig-avatar.sm { width: 36px; height: 36px; }
+    .ig-avatar.sm > span { width: 30px; height: 30px; font-size: 1.05rem; }
+    .ig-avatar.plain { background: #d9d9d9; }
+    .ig-username { font-weight: 700; font-size: 1.02rem; line-height: 1.25; }
+    .ig-sub { font-size: 0.85rem; color: #555555; line-height: 1.3; }
+    .ig-dots { margin-left: auto; font-weight: 700; letter-spacing: 0.08rem; color: #333333; }
+    .ig-photo svg { display: block; width: 100%; height: auto; }
+    .ig-photo img { display: block; width: 100%; height: auto; }
+    .ig-icon.sm { width: 21px; height: 21px; }
+    .ig-input-icons { display: inline-flex; gap: 0.7rem; align-items: center; }
+    .ig-actions { display: flex; align-items: center; gap: 1.0rem; padding: 0.55rem 0.9rem 0.1rem; }
+    .ig-spacer { margin-left: auto; }
+    .ig-likes { padding: 0.25rem 0.9rem 0; font-weight: 700; font-size: 0.98rem; }
+    .ig-draft {
+        margin: 0.4rem 0.9rem 0; display: inline-block; background-color: #fff4d6; color: #7a5200;
+        border: 1px solid #e8c766; border-radius: 999px; padding: 0.12rem 0.7rem;
+        font-size: 0.88rem; font-weight: 700;
+    }
+    .ig-caption { padding: 0.3rem 0.9rem 0; font-size: 0.98rem; line-height: 1.55; }
+    .ig-comments { padding: 0.35rem 0.55rem 0.15rem; }
+    .ig-comment {
+        display: flex; gap: 0.55rem; align-items: flex-start; padding: 0.32rem 0.4rem;
+        border-radius: 10px; font-size: 0.95rem; line-height: 1.5;
+    }
+    .ig-comment.alert { background-color: rgba(255, 48, 64, 0.08); border: 1.5px solid rgba(255, 48, 64, 0.55); }
+    .ig-comment .tm { color: #8a8a8a; font-size: 0.8rem; margin-left: 0.4rem; }
+    .ig-ava {
+        flex: 0 0 auto; width: 30px; height: 30px; border-radius: 50%; background-color: #e8e8e8;
+        display: inline-flex; align-items: center; justify-content: center; font-size: 1.0rem;
+    }
+    .ig-ava.big { width: 50px; height: 50px; font-size: 1.55rem; }
+    .ig-addcomment { display: flex; gap: 0.55rem; align-items: center; padding: 0.25rem 0.9rem 0.55rem; color: #8a8a8a; font-size: 0.92rem; }
+    .ig-posttime { padding: 0.35rem 0.9rem 0.75rem; color: #8a8a8a; font-size: 0.72rem; letter-spacing: 0.02rem; }
+    .ig-comment-head {
+        padding: 0.55rem 0.9rem; border-bottom: 1px solid #e6e6e6;
+        font-weight: 700; text-align: center; font-size: 1.0rem;
+    }
+    /* ---- v7: Instagram風DM画面 ---- */
+    .ig-dm-head { display: flex; align-items: center; gap: 0.6rem; padding: 0.5rem 0.9rem; border-bottom: 1px solid #e6e6e6; }
+    .ig-back { font-size: 1.5rem; line-height: 1; color: #333333; }
+    .ig-dm-head-icons { margin-left: auto; display: inline-flex; gap: 0.9rem; font-size: 1.15rem; }
+    .ig-dm-body { padding: 0.9rem 0.9rem 1.0rem; background-color: #ffffff; min-height: 110px; }
+    .ig-msg-row { display: flex; gap: 0.5rem; align-items: flex-end; margin: 0.45rem 0; }
+    .ig-msg {
+        background-color: #efefef; color: #111111; border-radius: 18px;
+        padding: 0.55rem 0.85rem; font-size: 1.0rem; line-height: 1.55; max-width: 78%;
+    }
+    .ig-msg.me { background: linear-gradient(45deg, #962fbf, #d62976); color: #ffffff; margin-left: auto; }
+    .ig-dm-input {
+        margin: 0 0.7rem 0.8rem; border: 1.5px solid #d9d9d9; border-radius: 999px;
+        padding: 0.5rem 1.0rem; color: #8a8a8a; font-size: 0.95rem;
+        display: flex; justify-content: space-between; align-items: center;
+    }
+    .ig-dm-list-head { display: flex; justify-content: space-between; align-items: center; padding: 0.45rem 0.95rem 0.15rem; }
+    .ig-search {
+        margin: 0.35rem 0.9rem 0.3rem; background-color: #efefef; border-radius: 10px;
+        padding: 0.45rem 0.8rem; color: #8a8a8a; font-size: 0.92rem;
+    }
+    .ig-dm-row { display: flex; gap: 0.7rem; align-items: center; padding: 0.6rem 0.9rem 0.9rem; }
+    .ig-dm-row .prev { font-size: 0.88rem; color: #8a8a8a; line-height: 1.35; }
+    .ig-dm-row.unread .prev { color: #111111; font-weight: 700; }
+    .ig-unread-dot { margin-left: auto; flex: 0 0 auto; width: 10px; height: 10px; border-radius: 50%; background-color: #0095f6; }
     </style>
     """,
     unsafe_allow_html=True,
@@ -7168,6 +7259,268 @@ def chat_bubble(role, name, avatar, time, text, read=False):
             st.caption(f"既読 {time}")
 
 
+# ---------- シナリオ1（写真）：Instagram風スマホ画面（v7・表示レイヤー） ----------
+# 物語の本文・選択肢・記録まわりには触れず、場面の「見た目」だけを
+# Instagram風のスマホ画面として描くための部品。
+
+_IG_SVG_HEART = (
+    '<svg class="ig-icon" viewBox="0 0 24 24" fill="none" stroke="#111" '
+    'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+    '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21.2l7.8-7.8 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>'
+)
+_IG_SVG_COMMENT = (
+    '<svg class="ig-icon" viewBox="0 0 24 24" fill="none" stroke="#111" '
+    'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+    '<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>'
+)
+_IG_SVG_SEND = (
+    '<svg class="ig-icon" viewBox="0 0 24 24" fill="none" stroke="#111" '
+    'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+    '<line x1="22" y1="2" x2="11" y2="13"/>'
+    '<path d="M22 2 15 22l-4-9-9-4z"/></svg>'
+)
+_IG_SVG_BOOKMARK = (
+    '<svg class="ig-icon" viewBox="0 0 24 24" fill="none" stroke="#111" '
+    'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+    '<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>'
+)
+_IG_SVG_PLUS = (
+    '<svg class="ig-icon" viewBox="0 0 24 24" fill="none" stroke="#111" '
+    'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+    '<rect x="3" y="3" width="18" height="18" rx="5"/>'
+    '<line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>'
+)
+_IG_SVG_PHONE = (
+    '<svg class="ig-icon sm" viewBox="0 0 24 24" fill="none" stroke="#111" '
+    'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+    '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>'
+)
+_IG_SVG_VIDEO = (
+    '<svg class="ig-icon sm" viewBox="0 0 24 24" fill="none" stroke="#111" '
+    'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+    '<polygon points="23 7 16 12 23 17 23 7"/>'
+    '<rect x="1" y="5" width="15" height="14" rx="2"/></svg>'
+)
+_IG_SVG_MIC = (
+    '<svg class="ig-icon sm" viewBox="0 0 24 24" fill="none" stroke="#111" '
+    'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+    '<path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>'
+    '<path d="M19 10v2a7 7 0 0 1-14 0v-2"/>'
+    '<line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>'
+)
+_IG_SVG_IMAGE = (
+    '<svg class="ig-icon sm" viewBox="0 0 24 24" fill="none" stroke="#111" '
+    'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+    '<rect x="3" y="3" width="18" height="18" rx="2"/>'
+    '<circle cx="8.5" cy="8.5" r="1.5"/>'
+    '<polyline points="21 15 16 10 5 21"/></svg>'
+)
+_IG_SVG_SMILE = (
+    '<svg class="ig-icon sm" viewBox="0 0 24 24" fill="none" stroke="#111" '
+    'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+    '<circle cx="12" cy="12" r="10"/>'
+    '<path d="M8 14s1.5 2 4 2 4-2 4-2"/>'
+    '<line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>'
+)
+_IG_SVG_SEARCH = (
+    '<svg class="ig-icon sm" viewBox="0 0 24 24" fill="none" stroke="#8a8a8a" '
+    'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+    '<circle cx="11" cy="11" r="7"/>'
+    '<line x1="21" y1="21" x2="16.5" y2="16.5"/></svg>'
+)
+
+
+def _ig_status_bar(clock):
+    """スマホ画面上部のステータスバー（時刻・5G・電池）。"""
+    return (
+        f'<div class="ig-status"><span>{clock}</span>'
+        '<span class="ig-status-icons"><span>5G</span><span>🔋</span></span></div>'
+    )
+
+
+def _ig_station_svg():
+    """投稿写真のイラスト（駅前で撮った写真。背景に「大原駅」の看板が見える）。"""
+    return (
+        '<svg viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="駅前で撮った写真のイラスト">'
+        '<defs><linearGradient id="igsky" x1="0" y1="0" x2="0" y2="1">'
+        '<stop offset="0" stop-color="#8ec9ee"/><stop offset="1" stop-color="#e8f6ff"/>'
+        '</linearGradient></defs>'
+        '<rect x="0" y="0" width="400" height="400" fill="url(#igsky)"/>'
+        '<circle cx="52" cy="52" r="24" fill="#ffd94d"/>'
+        '<ellipse cx="312" cy="55" rx="46" ry="14" fill="#ffffff" opacity="0.85"/>'
+        '<ellipse cx="98" cy="90" rx="38" ry="11" fill="#ffffff" opacity="0.7"/>'
+        '<rect x="0" y="150" width="50" height="165" fill="#b9c8d4"/>'
+        '<rect x="356" y="140" width="44" height="175" fill="#aebfca"/>'
+        '<rect x="70" y="185" width="260" height="125" fill="#f4efe6"/>'
+        '<rect x="58" y="168" width="284" height="20" rx="4" fill="#5b6b7a"/>'
+        '<rect x="88" y="225" width="46" height="40" fill="#9fc3dd"/>'
+        '<rect x="266" y="225" width="46" height="40" fill="#9fc3dd"/>'
+        '<rect x="168" y="238" width="64" height="72" fill="#4a5a68"/>'
+        '<rect x="176" y="246" width="48" height="30" fill="#bfd9ea"/>'
+        '<rect x="92" y="112" width="216" height="52" rx="8" fill="#ffffff" stroke="#22303c" stroke-width="3"/>'
+        '<rect x="92" y="112" width="36" height="52" rx="8" fill="#009944"/>'
+        '<text x="110" y="147" font-size="19" font-weight="bold" fill="#ffffff" text-anchor="middle">JR</text>'
+        '<text x="216" y="150" font-size="34" font-weight="bold" fill="#14202b" text-anchor="middle">大原駅</text>'
+        '<rect x="334" y="200" width="7" height="100" fill="#6b7a88"/>'
+        '<rect x="282" y="160" width="112" height="42" rx="6" fill="#fff8e1" stroke="#8a6d1f" stroke-width="2"/>'
+        '<text x="338" y="179" font-size="11" fill="#8a6d1f" text-anchor="middle">いすみ鉄道</text>'
+        '<text x="338" y="196" font-size="15" font-weight="bold" fill="#333333" text-anchor="middle">大原駅</text>'
+        '<rect x="30" y="256" width="10" height="44" fill="#7a5a3a"/>'
+        '<circle cx="35" cy="234" r="29" fill="#57a773"/>'
+        '<rect x="0" y="310" width="400" height="90" fill="#c9d4da"/>'
+        '<line x1="0" y1="338" x2="400" y2="338" stroke="#aebbc2" stroke-width="3"/>'
+        '<line x1="0" y1="368" x2="400" y2="368" stroke="#aebbc2" stroke-width="3"/>'
+        '<rect x="189" y="316" width="10" height="36" fill="#3a4a5a"/>'
+        '<rect x="203" y="316" width="10" height="36" fill="#3a4a5a"/>'
+        '<rect x="175" y="260" width="52" height="62" rx="12" fill="#ff7b93"/>'
+        '<rect x="221" y="264" width="27" height="9" rx="4.5" fill="#f2c094" transform="rotate(-38 222 268)"/>'
+        '<circle cx="201" cy="237" r="21" fill="#f2c094"/>'
+        '<path d="M180 237 a21 21 0 0 1 42 0 z" fill="#4a3226"/>'
+        '<circle cx="194" cy="239" r="2.4" fill="#222222"/>'
+        '<circle cx="208" cy="239" r="2.4" fill="#222222"/>'
+        '<path d="M194 248 q7 6 14 0" stroke="#222222" stroke-width="2" fill="none" stroke-linecap="round"/>'
+        '</svg>'
+    )
+
+
+_IG_STATION_PHOTO_CACHE = None
+
+
+def _ig_station_photo_html():
+    """投稿写真（実写風画像 assets/ig_station.jpg）を base64 埋め込みの <img> で返す。
+
+    Streamlit Cloud でも確実に表示できるよう、ファイル参照ではなく
+    data URI で埋め込む。画像が読み込めない場合は SVG イラストに
+    フォールバックする。
+    """
+    global _IG_STATION_PHOTO_CACHE
+    if _IG_STATION_PHOTO_CACHE is None:
+        try:
+            import base64 as _b64mod
+
+            _path = os.path.join(BASE_DIR, "assets", "ig_station.jpg")
+            with open(_path, "rb") as _f:
+                _data = _b64mod.b64encode(_f.read()).decode("ascii")
+            _IG_STATION_PHOTO_CACHE = (
+                '<img src="data:image/jpeg;base64,' + _data + '" '
+                'alt="駅前で撮った写真" />'
+            )
+        except Exception:
+            _IG_STATION_PHOTO_CACHE = ""
+    if _IG_STATION_PHOTO_CACHE:
+        return _IG_STATION_PHOTO_CACHE
+    return _ig_station_svg()
+
+
+def _ig_comment_rows(comments):
+    """コメント行のHTMLを組み立てる。comments は (アバター絵文字, ユーザー名, 本文, 時刻[, 警告フラグ])。"""
+    rows = []
+    for c in comments:
+        avatar, user, text, time = c[0], c[1], c[2], c[3]
+        alert = " alert" if len(c) > 4 and c[4] else ""
+        rows.append(
+            f'<div class="ig-comment{alert}"><span class="ig-ava">{avatar}</span>'
+            f'<span><b>{_html.escape(user)}</b> {_html.escape(text)}'
+            f'<span class="tm">{time}</span></span></div>'
+        )
+    return "".join(rows)
+
+
+def ig_post_screen(clock, caption, likes=None, comments=(), draft=False, post_time="17:05"):
+    """Instagramの投稿画面風に、写真・キャプション・コメントをスマホ枠で表示する。"""
+    if draft:
+        likes_html = '<div class="ig-draft">下書き ・ まだ投稿していません</div>'
+        sub_html = "下書き ・ フォロワー 58人"
+    else:
+        likes_html = f'<div class="ig-likes">いいね！{likes}件</div>'
+        sub_html = "フォロワー 58人"
+    comments_html = ""
+    if comments:
+        comments_html = (
+            '<div class="ig-comments">' + _ig_comment_rows(comments) + "</div>"
+            '<div class="ig-addcomment"><span class="ig-ava">🙂</span><span>コメントを追加…</span></div>'
+        )
+    html = (
+        '<div class="ig-phone">'
+        + _ig_status_bar(clock)
+        + '<div class="ig-topbar"><span class="ig-logo">Instagram</span>'
+        + '<span class="ig-top-icons">' + _IG_SVG_PLUS + _IG_SVG_HEART
+        + _IG_SVG_SEND + '</span></div>'
+        + '<div class="ig-profile"><div class="ig-avatar"><span>🙂</span></div>'
+        + '<div><div class="ig-username">sora_photo</div>'
+        + f'<div class="ig-sub">{sub_html}</div></div>'
+        + '<div class="ig-dots">•••</div></div>'
+        + '<div class="ig-photo">' + _ig_station_photo_html() + "</div>"
+        + '<div class="ig-actions">' + _IG_SVG_HEART + _IG_SVG_COMMENT + _IG_SVG_SEND
+        + '<span class="ig-spacer"></span>' + _IG_SVG_BOOKMARK + "</div>"
+        + likes_html
+        + f'<div class="ig-caption"><b>sora_photo</b> {_html.escape(caption)}</div>'
+        + comments_html
+        + f'<div class="ig-posttime">{post_time}</div>'
+        + "</div>"
+    )
+    st.markdown(html, unsafe_allow_html=True)
+
+
+def ig_comments_screen(clock, comments):
+    """Instagramのコメント欄だけをスマホ枠で表示する（結末画面用）。"""
+    html = (
+        '<div class="ig-phone">'
+        + _ig_status_bar(clock)
+        + '<div class="ig-comment-head">コメント</div>'
+        + '<div class="ig-comments">' + _ig_comment_rows(comments) + "</div>"
+        + '<div class="ig-addcomment"><span class="ig-ava">🙂</span><span>コメントを追加…</span></div>'
+        + "</div>"
+    )
+    st.markdown(html, unsafe_allow_html=True)
+
+
+def ig_dm_screen(clock, name, sub, avatar, messages):
+    """InstagramのDM画面風に、吹き出しでメッセージを表示する。messages は (\"other\"/\"me\", 本文)。"""
+    rows = []
+    for who, text in messages:
+        if who == "me":
+            rows.append(
+                f'<div class="ig-msg-row"><div class="ig-msg me">{_html.escape(text)}</div></div>'
+            )
+        else:
+            rows.append(
+                f'<div class="ig-msg-row"><span class="ig-ava">{avatar}</span>'
+                f'<div class="ig-msg">{_html.escape(text)}</div></div>'
+            )
+    html = (
+        '<div class="ig-phone">'
+        + _ig_status_bar(clock)
+        + '<div class="ig-dm-head"><span class="ig-back">‹</span>'
+        + f'<div class="ig-avatar sm plain"><span>{avatar}</span></div>'
+        + f'<div><div class="ig-username">{_html.escape(name)}</div>'
+        + f'<div class="ig-sub">{_html.escape(sub)}</div></div>'
+        + '<span class="ig-dm-head-icons">' + _IG_SVG_PHONE + _IG_SVG_VIDEO + '</span></div>'
+        + '<div class="ig-dm-body">' + "".join(rows) + "</div>"
+        + '<div class="ig-dm-input"><span>メッセージ…</span>'
+        + '<span class="ig-input-icons">' + _IG_SVG_MIC + _IG_SVG_IMAGE + _IG_SVG_SMILE + '</span></div>'
+        + "</div>"
+    )
+    st.markdown(html, unsafe_allow_html=True)
+
+
+def ig_dm_list_screen(clock):
+    """InstagramのDM一覧風に、知らないアカウントからの未読メッセージを表示する。"""
+    html = (
+        '<div class="ig-phone">'
+        + _ig_status_bar(clock)
+        + '<div class="ig-dm-list-head"><span class="ig-username" style="font-size:1.15rem">sora_photo ▾</span>'
+        + '<span class="ig-top-icons">' + _IG_SVG_PLUS + "</span></div>"
+        + '<div class="ig-search">' + _IG_SVG_SEARCH + '　検索</div>'
+        + '<div class="ig-dm-row unread"><span class="ig-ava big">👤</span>'
+        + '<div><div class="ig-username">知らないアカウント</div>'
+        + '<div class="prev">新しいメッセージが届いています ・ 16:40</div></div>'
+        + '<span class="ig-unread-dot"></span></div>'
+        + "</div>"
+    )
+    st.markdown(html, unsafe_allow_html=True)
+
+
 # ---------- シナリオ1（写真）：SNS投稿モック ----------
 PHOTO_CLOCKS = {
     "start": "17:02",
@@ -7179,56 +7532,61 @@ PHOTO_CLOCKS = {
 
 def render_photo_play(node_id, node):
     clock = PHOTO_CLOCKS.get(node_id, "3日後 16:40")
-    app_header("スナップ広場", clock, "#2b6cb0")
     story_box(node["text"])
     st.write("")
+    caption = "今日はゆいと駅前でいっぱい遊んだ！たのしかった〜✨"
     if node_id == "start":
-        post_card("🙂 そら @sora_photo", "下書き ・ まだ投稿していません ・ フォロワー 58人", "",
-                  foot="♡ 0　💬 0")
-        st.image(PHOTO_IMG, caption="投稿しようとしている写真", use_container_width=True)
-        post_card("投稿の文章", "", "今日はゆいと駅前でいっぱい遊んだ！たのしかった〜✨")
+        # 場面1：投稿前の下書きを、Instagramの投稿画面風スマホ枠で表示する
+        ig_post_screen(clock, caption, draft=True)
     elif node_id == "posted":
         notify_bar("あなたの投稿に、いいねとコメントがつきました")
-        post_card("🙂 そら @sora_photo", "17:05 ・ 公開 ・ フォロワー 58人",
-                  "今日はゆいと駅前でいっぱい遊んだ！たのしかった〜✨",
-                  foot="♡ 12　💬 2")
-        st.image(PHOTO_IMG, use_container_width=True)
-        chat_bubble("assistant", "ゆい", "🌸", "17:20",
-                    "いい写真！楽しそう〜✨　今度わたしも連れてって！")
-        chat_bubble("assistant", "りく", "⚽", "17:23",
-                    "駅前の広場だね！広くていいよね。ぼくも前に行ったことあるよ")
+        ig_post_screen(
+            clock, caption, likes=12, post_time="17:05",
+            comments=[
+                ("🌸", "yui_chan", "いい写真！楽しそう〜✨　今度わたしも連れてって！", "17:20"),
+                ("⚽", "riku_55", "駅前の広場だね！広くていいよね。ぼくも前に行ったことあるよ", "17:23"),
+            ],
+        )
     elif node_id == "friends":
         notify_bar("いいねが増えています（♡ 12 → 21）")
-        post_card("🙂 そら @sora_photo", "17:05 ・ 公開 ・ フォロワー 58人",
-                  "今日はゆいと駅前でいっぱい遊んだ！たのしかった〜✨",
-                  foot="♡ 21　💬 4")
-        chat_bubble("assistant", "さくら", "🌷", "17:25",
-                    "写真うまい！何で撮ったの？")
-        chat_bubble("assistant", "ゆい", "🌸", "17:26",
-                    "わたしが撮ったんだよ〜📷　ほめてほめて！")
+        ig_post_screen(
+            clock, caption, likes=21, post_time="17:05",
+            comments=[
+                ("🌷", "sakura_saku", "写真うまい！何で撮ったの？", "17:25"),
+                ("🌸", "yui_chan", "わたしが撮ったんだよ〜📷　ほめてほめて！", "17:26"),
+            ],
+        )
     elif node_id == "stranger":
-        post_card("🙂 そら @sora_photo", "17:05 ・ 公開 ・ フォロワー 58人",
-                  "今日はゆいと駅前でいっぱい遊んだ！たのしかった〜✨",
-                  foot="♡ 26　💬 5")
-        chat_bubble("assistant", "ゆい", "🌸", "17:20", "いい写真！楽しそう〜✨")
-        chat_bubble("assistant", "さくら", "🌷", "17:25", "写真うまい！")
-        chat_bubble("assistant", "たびびと88", "🕶️", "17:32",
-                    "すごいいい写真！この駅前、どこにあるの？")
+        ig_post_screen(
+            clock, caption, likes=26, post_time="17:05",
+            comments=[
+                ("🌸", "yui_chan", "いい写真！楽しそう〜✨", "17:20"),
+                ("🌷", "sakura_saku", "写真うまい！", "17:25"),
+                ("🕶️", "tabibito88", "すごいいい写真！この駅前、どこにあるの？", "17:32", True),
+            ],
+        )
+    elif node_id == "after_vague":
+        # 場面5（ぼかし返信ルート）：知らないアカウントからDMが届いた場面
+        ig_dm_list_screen(clock)
 
 
 def render_photo_ending():
     if ss.ending_node == "end_trap":
         notify_bar("コメントがさらに増えています…")
-        chat_bubble("assistant", "たびびと88", "🕶️", "17:45",
-                    "やっぱり大原駅が最寄りだね")
-        chat_bubble("assistant", "だれか", "👤", "17:52",
-                    "帰り道もだいたい分かるかも…")
-        chat_bubble("assistant", "ゆい", "🌸", "18:03",
-                    "ねえ、大丈夫…？知らない人に声をかけられたって本当？")
+        ig_comments_screen(
+            "18:03",
+            comments=[
+                ("🕶️", "tabibito88", "やっぱり大原駅が最寄りだね", "17:45", True),
+                ("👤", "dareka", "帰り道もだいたい分かるかも…", "17:52", True),
+                ("🌸", "yui_chan", "ねえ、大丈夫…？知らない人に声をかけられたって本当？", "18:03"),
+            ],
+        )
     elif ss.ending_node == "end_caution":
         notify_bar("知らないアカウントからメッセージが届きました")
-        chat_bubble("assistant", "知らないアカウント", "👤", "07:58",
-                    "大原駅の近くの子だよね？駅前の写真、見たよ")
+        ig_dm_screen(
+            "07:58", "知らないアカウント", "フォローしていないアカウント", "👤",
+            [("other", "大原駅の近くの子だよね？駅前の写真、見たよ")],
+        )
 
 
 # ---------- シナリオ2（鍵垢）：SNS投稿＋流出・炎上 ----------
