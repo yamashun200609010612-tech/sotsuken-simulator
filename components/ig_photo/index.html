@@ -150,6 +150,12 @@
 
   /* ===== コンポーネント専用の追加CSS ===== */
   .ig-phone { margin: 0.15rem auto; }
+  /* プロフィール写真アイコン（tabibito88用）：丸枠いっぱいに写真を表示 */
+  .ig-ava { position: relative; overflow: hidden; }
+  .ig-ava img {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: cover; display: block;
+  }
   .ig-photo { position: relative; aspect-ratio: 3 / 2; background: #dfe9ef; overflow: hidden; }
   .ig-photo img { position: relative; z-index: 1; width: 100%; height: 100%; object-fit: cover; }
   .ig-photo-fallback {
@@ -300,7 +306,14 @@ function photoHTML() {
 function commentRows(comments) {
   return comments.map(function (c) {
     var alert = (c.length > 4 && c[4]) ? " alert" : "";
-    return '<div class="ig-comment' + alert + '"><span class="ig-ava">' + c[0] + '</span>' +
+    // tabibito88（知らない人）のアイコンだけは、怪しく見えない自然な
+    // プロフィール写真（stranger.jpg）にする。読み込めない場合は
+    // 後ろの絵文字がそのまま見える。
+    var ava = (c[1] === "tabibito88")
+      ? '<span class="ig-ava">' + c[0] +
+        '<img src="stranger.jpg" alt="" onerror="this.style.display=\'none\'"></span>'
+      : '<span class="ig-ava">' + c[0] + '</span>';
+    return '<div class="ig-comment' + alert + '">' + ava +
       '<span><b>' + esc(c[1]) + '</b> ' + esc(c[2]) +
       '<span class="tm">' + esc(c[3]) + '</span></span></div>';
   }).join("");
