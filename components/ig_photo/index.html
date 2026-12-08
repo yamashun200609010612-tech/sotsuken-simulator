@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
   * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; background: transparent; }
+  html, body { margin: 0; padding: 0; background: #ffffff; height: 100%; }
+  body { overflow: hidden; }
   body {
     font-family: -apple-system, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
     -webkit-text-size-adjust: 100%;
@@ -149,7 +150,25 @@
 .ig-sharebar .share { color: #0095f6; font-weight: 700; }
 
   /* ===== コンポーネント専用の追加CSS ===== */
-  .ig-phone { margin: 0.15rem auto; }
+  /* ===== v12: 全画面化（スマホ枠をやめ、表示領域いっぱいに広げる） ===== */
+  /* 枠の角丸・影・幅制限を無くし、iframeの表示領域いっぱいに広げる。
+     中身が画面より長い場面は、フレーム自体がスクロールする
+     （本物のアプリのフィードと同じ動き）。下部ナビは、内容が短い
+     場面では margin-top: auto で画面下端に付く。 */
+  .ig-phone {
+    margin: 0; max-width: none; width: 100%;
+    border: none; border-radius: 0; box-shadow: none;
+    height: 100vh; height: 100dvh;
+    overflow-y: auto; -webkit-overflow-scrolling: touch;
+    display: flex; flex-direction: column;
+  }
+  .ig-phone > * { flex-shrink: 0; }
+  .ig-bottomnav { margin-top: auto; }
+  /* 写真は幅いっぱいに大きく出すが、画面の半分強までに抑えて
+     キャプションやコメントも見えるようにする */
+  .ig-photo { max-height: 54dvh; }
+  /* ストーリー風の場面では本文エリアが残りの高さを埋める */
+  .ig-story-text { flex: 1 0 auto; }
   /* プロフィール写真アイコン（tabibito88用）：丸枠いっぱいに写真を表示 */
   .ig-ava { position: relative; overflow: hidden; }
   .ig-ava img {
@@ -249,6 +268,18 @@ function setComponentValue(value) {
 }
 function setFrameHeight() {
   var h = 0;
+  // 全画面表示が基本なので、最低でもiframeの表示領域の高さを確保する
+  if (window.innerHeight) { h = Math.max(h, window.innerHeight || 0); }
+  // 親側CSSでiframeを固定できなかった場合に備え、中身の自然な
+  // 高さ（子要素の合計）も報告し、iframeが内容まで広がるようにする
+  var phone = document.querySelector(".ig-phone");
+  if (phone) {
+    var sum = 0;
+    for (var i = 0; i < phone.children.length; i++) {
+      sum += phone.children[i].offsetHeight || 0;
+    }
+    h = Math.max(h, sum);
+  }
   if (document.body) {
     h = Math.max(h, document.body.scrollHeight || 0, document.body.offsetHeight || 0);
   }
@@ -439,6 +470,7 @@ window.addEventListener("message", function (ev) {
   if (ev.data && ev.data.type === "streamlit:render") { render(ev.data.args || {}); }
 });
 window.addEventListener("load", setFrameHeight);
+window.addEventListener("resize", setFrameHeight);
 document.addEventListener("load", setFrameHeight, true);
 
 postToStreamlit("streamlit:componentReady", { apiVersion: 1 });
