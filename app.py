@@ -1635,6 +1635,7 @@ ss.setdefault("attempt", 1)
 ss.setdefault("info_count", 0)
 ss.setdefault("info_items", [])      # 渡してしまった個人情報の名前（シナリオ3の解説用）
 ss.setdefault("history", [])         # [(場面, 選択肢), ...]
+ss.setdefault("node_path", [])       # 遷移してきた場面IDのスタック（「一つ前に戻る」用・記録には影響しない）
 ss.setdefault("outcome", None)       # "trap" / "safe" / "caution"
 ss.setdefault("ending_text", "")
 ss.setdefault("ending_node", None)   # 到達した結末場面のID（結末画面の演出用）
@@ -1649,6 +1650,7 @@ def start_scenario(scenario_id):
     ss.info_count = 0
     ss.info_items = []
     ss.history = []
+    ss.node_path = []
     ss.outcome = None
     ss.ending_text = ""
     ss.ending_node = None
@@ -1664,6 +1666,7 @@ def reset_run_state():
     ss.info_count = 0
     ss.info_items = []
     ss.history = []
+    ss.node_path = []
     ss.outcome = None
     ss.ending_text = ""
     ss.ending_node = None
@@ -1729,7 +1732,35 @@ def choose(choice):
         }[nxt["ending"]]
         finish_run(nxt["ending"], nxt["text"], outcome_label)
     else:
+        # 「一つ前に戻る」用に、遷移元の場面を積んでおく（ログには影響しない）
+        ss.node_path.append(ss.node)
         ss.node = choice["next"]
+    st.rerun()
+
+def go_back_one_scene():
+    """一つ前の場面に戻る（プレイ中のみ・最初の場面では戻れない）。
+
+    ログは一切書かない・消さない・上書きしない。直前の選択を
+    ss.history から取り除いて場面を巻き戻すだけなので、選び直した
+    選択は通常の choose() であらためてログに追記され、最初の選択の
+    行も選び直しの行も、両方ログに残る。
+    ゲームシナリオで個人情報を答えていた場合は、その分も巻き戻す。
+    """
+    if ss.screen != "play" or not ss.node_path:
+        return
+    prev_node = ss.node_path.pop()
+    if ss.history:
+        stage, label = ss.history.pop()
+        _n, c = find_choice(ss.scenario, stage, label)
+        if c is not None and c.get("info"):
+            ss.info_count = max(0, ss.info_count - 1)
+            item = c.get("info_item", "個人情報")
+            for i in range(len(ss.info_items) - 1, -1, -1):
+                if ss.info_items[i] == item:
+                    del ss.info_items[i]
+                    break
+    ss.node = prev_node
+    ss.ending_node = None
     st.rerun()
 
 
@@ -8617,7 +8648,7 @@ def render_photo_play(node_id, node):
             comments=[
                 ("🌸", "yui_chan", "いい写真！楽しそう〜✨", "17:20"),
                 ("🌷", "sakura_saku", "写真うまい！", "17:25"),
-                ("🕶️", "tabibito88", "すごいいい写真！この駅前、どこにあるの？", "17:32", True),
+                ("🕶️", "tabibito88", "すごいいい写真！この駅前、どこにあるの？", "17:32"),
             ],
             web=True,
         )
@@ -8689,7 +8720,7 @@ def _ig_photo_screen_spec(node_id, node):
             "comments": [
                 ["🌸", "yui_chan", "いい写真！楽しそう〜✨", "17:20"],
                 ["🌷", "sakura_saku", "写真うまい！", "17:25"],
-                ["🕶️", "tabibito88", "すごいいい写真！この駅前、どこにあるの？", "17:32", 1],
+                ["🕶️", "tabibito88", "すごいいい写真！この駅前、どこにあるの？", "17:32"],
             ],
         }
         context = "comment"
@@ -8703,6 +8734,7 @@ def _ig_photo_screen_spec(node_id, node):
     return {
         "node": node_id,
         "attempt": ss.attempt,
+        "can_back": bool(ss.node_path),
         "stage": node.get("stage", ""),
         "text": node.get("text", ""),
         "clock": PHOTO_CLOCKS.get(node_id, "3日後 16:40"),
@@ -8732,6 +8764,12 @@ def render_photo_play_component(node_id, node):
         # タップごとの nonce で一度だけ処理する
         nonce = value.get("nonce")
         done_nonces = ss.setdefault("ig_nonces", [])
+        if value.get("back"):
+            # 「前の場面に戻る」：ログは書かず、場面だけを巻き戻す
+            if nonce and nonce not in done_nonces:
+                done_nonces.append(nonce)
+                go_back_one_scene()
+            return True
         idx = value.get("choice_index")
         if nonce and nonce not in done_nonces \
                 and isinstance(idx, int) and 0 <= idx < len(node["choices"]):
@@ -8747,8 +8785,8 @@ def render_photo_ending():
         ig_comments_screen(
             "18:03",
             comments=[
-                ("🕶️", "tabibito88", "やっぱり大原駅が最寄りだね", "17:45", True),
-                ("👤", "dareka", "帰り道もだいたい分かるかも…", "17:52", True),
+                ("🕶️", "tabibito88", "やっぱり大原駅が最寄りだね", "17:45"),
+                ("👤", "dareka", "帰り道もだいたい分かるかも…", "17:52"),
                 ("🌸", "yui_chan", "ねえ、大丈夫…？知らない人に声をかけられたって本当？", "18:03"),
             ],
         )
@@ -10289,14 +10327,22 @@ def _outcome_pie_figure(counts, colors):
         from matplotlib import font_manager
     except Exception:
         return None
-    # 日本語ラベルが文字化けしないよう、日本語フォントがあれば使う
+    # 日本語ラベルが文字化けしないよう、同梱の日本語フォント
+    # （Noto Sans CJK JP のサブセット）を優先して使う。無い環境では、
+    # インストール済みの日本語フォントから探す。
     try:
-        available = {f.name for f in font_manager.fontManager.ttflist}
-        for cand in ("Noto Sans CJK JP", "Noto Sans JP", "IPAexGothic",
-                     "IPAGothic", "TakaoGothic"):
-            if cand in available:
-                matplotlib.rcParams["font.family"] = cand
-                break
+        _bundled_font = os.path.join(
+            BASE_DIR, "assets", "fonts", "NotoSansCJKJP-subset.otf")
+        if os.path.exists(_bundled_font):
+            font_manager.fontManager.addfont(_bundled_font)
+            matplotlib.rcParams["font.family"] = "Noto Sans CJK JP"
+        else:
+            available = {f.name for f in font_manager.fontManager.ttflist}
+            for cand in ("Noto Sans CJK JP", "Noto Sans JP", "IPAexGothic",
+                         "IPAGothic", "TakaoGothic"):
+                if cand in available:
+                    matplotlib.rcParams["font.family"] = cand
+                    break
     except Exception:
         pass
     labels, sizes, cols = [], [], []
@@ -10498,6 +10544,11 @@ elif ss.screen == "play":
         for i, choice in enumerate(node["choices"]):
             if st.button(choice["label"], key=f"ch_{ss.node}_{i}", use_container_width=True):
                 choose(choice)
+        if ss.node_path:
+            st.write("")
+            if st.button("← 前の場面に戻る", key=f"back_{ss.node}",
+                         use_container_width=True):
+                go_back_one_scene()
 
 # ============================================================
 # 画面4：結末
