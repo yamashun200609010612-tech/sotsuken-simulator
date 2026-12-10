@@ -255,8 +255,8 @@ SCENARIOS = {
             "start": {
                 "stage": "場面1：写真の投稿",
                 "text": (
-                    "夏休みきたー！激アツ！！今日は友だちのみんなと、バスに乗って「わくわくランド」に遊びに行ってきた！\n\n"
-                    "ゆいが撮ってくれた写真、すごくよく撮れてる！\n\n"
+                    "夏休み。友だちのみんなと、バスに乗って「わくわくランド」に遊びに行きました。\n\n"
+                    "ゆいが撮ってくれた写真、すごくよく撮れています。\n\n"
                     "SNS「スナップ広場」に投稿しようかな。"
                 ),
                 "choices": [
@@ -1959,7 +1959,7 @@ def _exp_tp_notes(tp):
 
 def _explain_photo_scene(tp):
     """写真シナリオの分かれ目場面を、Instagramの投稿画面で再現する。"""
-    caption = "今日はみんなでわくわくランドに行ってきた！たのしかった〜✨"
+    caption = "夏休みきたー！激アツ！！今日はみんなでわくわくランドいってきた！楽しかったー！！✨"
     if any(label in tp["labels"] for label in
            ("そのまま投稿する", "顔にスタンプをつけて投稿する")):
         # 投稿した場面：投稿が公開され、友だちのコメントがついた画面
@@ -2704,7 +2704,7 @@ def render_photo_play(node_id, node):
     clock = PHOTO_CLOCKS.get(node_id, "3日後 16:40")
     story_box(node["text"])
     st.write("")
-    caption = "今日はみんなでわくわくランドに行ってきた！たのしかった〜✨"
+    caption = "夏休みきたー！激アツ！！今日はみんなでわくわくランドいってきた！楽しかったー！！✨"
     if node_id == "start":
         # 場面1：投稿前の下書きを、Instagramの投稿画面風スマホ枠で表示する
         ig_post_screen(clock, caption, draft=True, web=True)
@@ -2776,7 +2776,7 @@ def _ig_photo_screen_spec(node_id, node):
     表示内容（本文・コメント・いいね数など）は従来の render_photo_play と
     揃えてある。コンポーネント側はこの仕様をスマホ枠の中だけで描画する。
     """
-    caption = "今日はみんなでわくわくランドに行ってきた！たのしかった〜✨"
+    caption = "夏休みきたー！激アツ！！今日はみんなでわくわくランドいってきた！楽しかったー！！✨"
     if node_id == "start":
         screen = {"type": "composer", "caption": caption}
         context = "post"
