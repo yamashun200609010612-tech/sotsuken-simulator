@@ -1959,7 +1959,7 @@ def _exp_tp_notes(tp):
 
 def _explain_photo_scene(tp):
     """写真シナリオの分かれ目場面を、Instagramの投稿画面で再現する。"""
-    caption = "夏休みきたー！激アツ！！今日はみんなでわくわくランドいってきた！楽しかったー！！✨"
+    caption = "夏休みきたー激アツ！とことん楽しも！"
     if any(label in tp["labels"] for label in
            ("そのまま投稿する", "顔にスタンプをつけて投稿する")):
         # 投稿した場面：投稿が公開され、友だちのコメントがついた画面
@@ -2704,7 +2704,7 @@ def render_photo_play(node_id, node):
     clock = PHOTO_CLOCKS.get(node_id, "3日後 16:40")
     story_box(node["text"])
     st.write("")
-    caption = "夏休みきたー！激アツ！！今日はみんなでわくわくランドいってきた！楽しかったー！！✨"
+    caption = "夏休みきたー激アツ！とことん楽しも！"
     if node_id == "start":
         # 場面1：投稿前の下書きを、Instagramの投稿画面風スマホ枠で表示する
         ig_post_screen(clock, caption, draft=True, web=True)
@@ -2776,7 +2776,7 @@ def _ig_photo_screen_spec(node_id, node):
     表示内容（本文・コメント・いいね数など）は従来の render_photo_play と
     揃えてある。コンポーネント側はこの仕様をスマホ枠の中だけで描画する。
     """
-    caption = "夏休みきたー！激アツ！！今日はみんなでわくわくランドいってきた！楽しかったー！！✨"
+    caption = "夏休みきたー激アツ！とことん楽しも！"
     if node_id == "start":
         screen = {"type": "composer", "caption": caption}
         context = "post"
