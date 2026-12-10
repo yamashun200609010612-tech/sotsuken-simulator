@@ -3436,7 +3436,7 @@ def render_locked_play(node_id, node):
         inner = _x_post_html(
             "📷", "まとめアカウント", "matome_ch", "16:58",
             "鍵アカで友達の悪口、めっちゃ書いてて草　スクショ回ってきたけど、鍵の意味なくない？",
-            replies="9", reposts="9", likes="12", views="1.2万",
+            replies="38", reposts="112", likes="86", views="3.4万",
             rt_on=True, attach=_x_shot_html(),
         )
         inner += _x_post_html("👤", "フォロワーの1人", "follower_san", "17:12",
@@ -3444,7 +3444,7 @@ def render_locked_play(node_id, node):
         inner += _x_post_html("👤", "クラスの子", "classmate_6", "17:22",
                               "これ、うちの学校の話じゃない…？")
         x_home_screen(clock, inner, badge_bell="3", web=True)
-        notify_bar("リポストが増えています（🔁 9 → 27）")
+        notify_bar("リポストが増えています（🔁 112 → 260）")
         notify_bar("書かれた友だちから、メッセージが届きました")
         x_dm_list_screen(clock, [
             ("🌸", "ゆい", "yui_chan",
@@ -3478,7 +3478,7 @@ def render_locked_ending():
     inner = _x_post_html(
         "📷", "まとめアカウント", "matome_ch", "08:12",
         "例の鍵アカのスクショ、知らない人からも回ってきたｗ　本人、消したつもりらしいけど…",
-        replies="47", reposts="58", likes="34", views="5.6万",
+        replies="132", reposts="486", likes="291", views="18万",
         rt_on=True, attach=_x_shot_html(),
     )
     x_home_screen("08:12", inner, tabs=False)
@@ -3495,7 +3495,7 @@ def render_locked_ending():
         inner += _x_post_html(
             "📷", "まとめアカウント", "matome_ch", "09:02",
             "まだコメント増えてて草　スクショってほんと消えないね",
-            replies="96", reposts="210", likes="128", views="9.8万",
+            replies="214", reposts="890", likes="503", views="32万",
             rt_on=True)
         x_home_screen("09:02", inner, tabs=False)
     else:  # end_trap_light
@@ -3999,7 +3999,7 @@ def _locked_trap_after_3():  # 1か月後
     inner = _x_post_html(
         "📷", "まとめアカウント", "matome_ch", "1か月後",
         "鍵アカで友達の悪口、めっちゃ書いてて草　スクショ回ってきたけど、鍵の意味なくない？",
-        replies="96", reposts="210", likes="128", views="9.8万",
+        replies="214", reposts="890", likes="503", views="32万",
         rt_on=True, attach=_x_shot_html(),
     )
     x_home_screen("12:00", inner, tabs=False)
