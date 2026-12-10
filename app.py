@@ -3439,7 +3439,7 @@ def render_locked_play(node_id, node):
         # 場面5：スクショがまとめアカウントに載り、拡散していく場面
         inner = _x_post_html(
             "📷", "まとめアカウント", "matome_ch", "16:58",
-            "【話題】鍵アカの愚痴スクショ、出回ってるらしい",
+            "鍵アカで友達の悪口、めっちゃ書いてて草　スクショ回ってきたけど、鍵の意味なくない？",
             replies="9", reposts="9", likes="12", views="1.2万",
             rt_on=True, attach=_x_shot_html(),
         )
@@ -3481,7 +3481,7 @@ def render_locked_ending():
     _x_simple_button_style()
     inner = _x_post_html(
         "📷", "まとめアカウント", "matome_ch", "08:12",
-        "【拡散希望】鍵アカで友だちの悪口を書いてた子がいるらしい…",
+        "例の鍵アカのスクショ、知らない人からも回ってきたｗ　本人、消したつもりらしいけど…",
         replies="47", reposts="58", likes="34", views="5.6万",
         rt_on=True, attach=_x_shot_html(),
     )
@@ -3498,7 +3498,7 @@ def render_locked_ending():
                               "同じ学校の子らしいよ…")
         inner += _x_post_html(
             "📷", "まとめアカウント", "matome_ch", "09:02",
-            "（続報）コメント欄、まだ増えています",
+            "まだコメント増えてて草　スクショってほんと消えないね",
             replies="96", reposts="210", likes="128", views="9.8万",
             rt_on=True)
         x_home_screen("09:02", inner, tabs=False)
@@ -4002,7 +4002,7 @@ def _locked_trap_after_2():  # 2週間後（スクショの再浮上）
 def _locked_trap_after_3():  # 1か月後
     inner = _x_post_html(
         "📷", "まとめアカウント", "matome_ch", "1か月後",
-        "【話題】鍵アカの愚痴スクショ、出回ってるらしい",
+        "鍵アカで友達の悪口、めっちゃ書いてて草　スクショ回ってきたけど、鍵の意味なくない？",
         replies="96", reposts="210", likes="128", views="9.8万",
         rt_on=True, attach=_x_shot_html(),
     )
