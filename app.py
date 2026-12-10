@@ -3077,11 +3077,7 @@ def _x_shot_html(caption=None):
     inner = _x_mini_post_html(
         "🙂", "そらの裏アカ", "sora_ura", "22:14",
         "あいつ、ほんとにむかつく。もう知らない…💢", locked=True)
-    cap = f'<div class="x-shot-cap">{_html.escape(caption)}</div>' if caption else ""
-    return (
-        '<div class="x-shot"><div class="x-shot-label">📷 スクリーンショット</div>'
-        + inner + cap + "</div>"
-    )
+    return '<div class="x-shot">' + inner + "</div>"
 
 
 def _x_web_nav():
