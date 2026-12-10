@@ -255,7 +255,7 @@ SCENARIOS = {
             "start": {
                 "stage": "場面1：写真の投稿",
                 "text": (
-                    "休みの日。友だちのゆいと、あさひ公園で待ち合わせて遊びました。\n\n"
+                    "学校の帰り道、友だちのゆいと、あさひ公園で遊びました。\n\n"
                     "帰りに、ゆいが公園で撮ってくれた写真、すごくよく撮れています。\n\n"
                     "SNS「スナップ広場」に投稿しようかな。"
                 ),
@@ -1992,7 +1992,7 @@ def _explain_locked_scene(tp):
         # イライラを書いた場面：自分のポストとフォロワーの返信スレッド
         inner = _x_post_html(
             "🙂", "そらの裏アカ", "sora_ura", "22:14",
-            "〇〇のやつ、ほんとにむかつく。もう知らない…💢",
+            "あいつ、ほんとにむかつく。もう知らない…💢",
             replies="3", reposts="0", likes="3", locked=True, big=True,
             detail_time="22:14 · フォロワーのみ",
         )
@@ -2008,7 +2008,7 @@ def _explain_locked_scene(tp):
         clock = LOCKED_CLOCKS.get("morning", "翌日 07:48")
         inner = _x_post_html(
             "🙂", "そらの裏アカ", "sora_ura", "22:14",
-            "〇〇のやつ、ほんとにむかつく。もう知らない…💢",
+            "あいつ、ほんとにむかつく。もう知らない…💢",
             replies="4", reposts="0", likes="3", locked=True,
         )
         x_home_screen(clock, inner, tabs=False, fab=False, web=True, compact=True)
@@ -8124,7 +8124,7 @@ def _x_shot_html(caption=None):
     """鍵アカ投稿のスクリーンショット（画像添付風）のHTMLを返す。"""
     inner = _x_mini_post_html(
         "🙂", "そらの裏アカ", "sora_ura", "22:14",
-        "〇〇のやつ、ほんとにむかつく。もう知らない…💢", locked=True)
+        "あいつ、ほんとにむかつく。もう知らない…💢", locked=True)
     cap = f'<div class="x-shot-cap">{_html.escape(caption)}</div>' if caption else ""
     return (
         '<div class="x-shot"><div class="x-shot-label">📷 スクリーンショット</div>'
@@ -8426,7 +8426,7 @@ def render_locked_play(node_id, node):
         # 場面2：自分のポストと、フォロワーからの返信をスレッド表示する
         inner = _x_post_html(
             "🙂", "そらの裏アカ", "sora_ura", "22:14",
-            "〇〇のやつ、ほんとにむかつく。もう知らない…💢",
+            "あいつ、ほんとにむかつく。もう知らない…💢",
             replies="3", reposts="0", likes="3", locked=True, big=True,
             detail_time="22:14 · フォロワーのみ",
         )
@@ -8441,7 +8441,7 @@ def render_locked_play(node_id, node):
         # 場面3：その夜。フォロワーから他愛のない返信が来ている
         inner = _x_post_html(
             "🙂", "そらの裏アカ", "sora_ura", "22:14",
-            "〇〇のやつ、ほんとにむかつく。もう知らない…💢",
+            "あいつ、ほんとにむかつく。もう知らない…💢",
             replies="4", reposts="0", likes="3", locked=True, big=True,
             detail_time="22:14 · フォロワーのみ",
         )
@@ -8456,7 +8456,7 @@ def render_locked_play(node_id, node):
         # 場面4：翌朝。みくからのDMで、スクショの流出を知る
         inner = _x_post_html(
             "🙂", "そらの裏アカ", "sora_ura", "22:14",
-            "〇〇のやつ、ほんとにむかつく。もう知らない…💢",
+            "あいつ、ほんとにむかつく。もう知らない…💢",
             replies="4", reposts="0", likes="3", locked=True,
         )
         x_home_screen(clock, inner, tabs=False, fab=False, web=True)
@@ -8561,7 +8561,7 @@ def render_locked_ending():
 GAME_INTRO = [
     ("other", "やっほー！今日も一緒に遊ぼう！", "16:02"),
     ("me", "いいよ！今日も勝とうね", "16:02"),
-    ("other", "ねえねえ、いろいろ聞いてもいい？もっと仲良くなりたいし！", "16:03"),
+    ("other", "ねえねえ、もっと仲良くなりたいな！", "16:03"),
 ]
 
 
