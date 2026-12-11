@@ -164,6 +164,10 @@
     display: flex; flex-direction: column;
   }
   .ig-phone > * { flex-shrink: 0; }
+  /* display:contents の .ig-web-main 越しだと孫要素に上の指定が効かず、
+     スマホで内容が画面より長いときに写真だけが潰れるため明示する */
+  .ig-web-main > * { flex-shrink: 0; }
+  .ig-photo { flex-shrink: 0; }
   .ig-bottomnav { margin-top: auto; }
   /* 写真は幅いっぱいに大きく出すが、画面の半分強までに抑えて
      キャプションやコメントも見えるようにする */
